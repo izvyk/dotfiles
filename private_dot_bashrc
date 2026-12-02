@@ -4,6 +4,14 @@
 # If not running interactively, don't do anything
 [[ $- != *i* ]] && return
 
+# Nix dev shells (mkShell, direnv `use nix`/`use flake`) put stdenv's
+# readline-less bash first on PATH: no line editing, interactive shopts
+# rejected, \[ \] printed literally. It lacks the `bind` builtin, so switch
+# to the system's full bash. Never fires on Ubuntu.
+if ! type -t bind >/dev/null && [[ -x /run/current-system/sw/bin/bash ]]; then
+    exec /run/current-system/sw/bin/bash
+fi
+
 echo '
   ██  ██  ██  ██  ██  ██  ██  ██  ██
  ████████ ██ ████████ ██ ████████ ██
