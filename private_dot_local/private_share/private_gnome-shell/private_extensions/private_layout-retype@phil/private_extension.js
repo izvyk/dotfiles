@@ -54,7 +54,10 @@ export default class LayoutRetypeExtension extends Extension {
         this._tables = new Map();
         this._timeouts = new Set();
         this._busy = false;
-        this._keyboard = Clutter.get_default_backend().get_default_seat()
+        // GNOME 51 dropped Clutter.get_default_backend(); stage.context is
+        // what the shell itself uses. The fallback keeps Ubuntu's GNOME 46.
+        const backend = global.stage.context?.get_backend() ?? Clutter.get_default_backend();
+        this._keyboard = backend.get_default_seat()
             .create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
 
         this._actions = new Map();
