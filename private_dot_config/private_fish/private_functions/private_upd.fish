@@ -1,4 +1,4 @@
-function upd --description 'Upgrade apt packages, then Nix: root channel (ns) and user profile (,)'
+function upd --description 'Upgrade apt packages and snaps, then Nix: root channel (ns) and user profile (,)'
     function __upd_header
         set_color --bold blue
         echo "### $argv ###"
@@ -7,6 +7,11 @@ function upd --description 'Upgrade apt packages, then Nix: root channel (ns) an
 
     __upd_header APT
     sudo apt update && sudo apt upgrade $argv
+    or return
+
+    __upd_header SNAP
+    # Snaps with running apps are skipped and refreshed once those apps close.
+    sudo snap refresh
     or return
 
     __upd_header NIX CHANNEL
