@@ -173,6 +173,11 @@ end
 -- bind()
 --------------------------------------------------------------------------------
 
+-- Quitting with marked images asks for a second press (see quit below); any
+-- other key in between cancels it.
+local quit
+local quit_armed = false
+
 -- Bind keys in a mode. `desc` (optional) lists the binding in the help.
 local function bind(mode, keys, fn, desc)
   if type(keys) == "string" then keys = { keys } end
@@ -184,6 +189,7 @@ local function bind(mode, keys, fn, desc)
     if twin then all[#all + 1] = mods .. twin end
   end
   mode.on_key(all, function()
+    if fn ~= quit then quit_armed = false end
     if help_open then hide_help() else fn() end
   end)
   if desc then add_help(mode, keys, desc) end
@@ -203,6 +209,7 @@ for _, mode in pairs(modes) do
   mode.bind_reset() -- drop built-in key/mouse bindings, all declared below
   mode.on_unassigned_key(function(key)
     if is_silent_key(key) then return end
+    quit_armed = false
     if help_open then
       hide_help()
     else
@@ -228,7 +235,25 @@ local function run(cmd)
   return res == true or res == 0
 end
 
-local function quit() swayimg.exit() end
+local function marked_paths()
+  local paths = {}
+  for _, entry in ipairs(swayimg.imagelist.get()) do
+    if entry.mark then paths[#paths + 1] = entry.path end
+  end
+  return paths
+end
+
+-- Marks live only in memory, so a stray Escape would lose a selection.
+quit = function()
+  local count = #marked_paths()
+  if count == 0 or quit_armed then
+    quit_armed = false
+    swayimg.exit()
+    return
+  end
+  quit_armed = true
+  status(("%d marked, quit again to lose them (Shift+p copies paths)"):format(count))
+end
 
 local function set_mode(name)
   return function() swayimg.mode = name end
@@ -246,19 +271,23 @@ local function toggle_antialiasing()
   swayimg.antialiasing = not swayimg.antialiasing
 end
 
-local function print_marked()
-  local count = 0
-  for _, entry in ipairs(swayimg.imagelist.get()) do
-    if entry.mark then
-      print(entry.path)
-      count = count + 1
-    end
+-- Copy marked paths to the clipboard, one per line, and print them too.
+-- Started from Nautilus there is no terminal, so stdout alone goes nowhere.
+local function copy_marked()
+  local paths = marked_paths()
+  if #paths == 0 then
+    status("Copy paths failed: no images marked")
+    return
   end
-  if count > 0 then
-    status("Print paths of selected images: " .. count)
-  else
-    status("Print paths failed: no images selected")
+  for _, path in ipairs(paths) do print(path) end
+  if not run("command -v wl-copy >/dev/null") then
+    status("Copy paths needs wl-copy")
+    return
   end
+  local pipe = io.popen("wl-copy", "w")
+  pipe:write(table.concat(paths, "\n") .. "\n")
+  pipe:close()
+  status("Copied paths of marked images: " .. #paths)
 end
 
 local function print_current(mode)
@@ -284,10 +313,7 @@ end
 
 -- Marked images, or the current one if nothing is marked.
 local function marked_or_current(mode)
-  local paths = {}
-  for _, entry in ipairs(swayimg.imagelist.get()) do
-    if entry.mark then paths[#paths + 1] = entry.path end
-  end
+  local paths = marked_paths()
   if #paths == 0 then paths[1] = current_path(mode) end
   return paths
 end
@@ -460,8 +486,8 @@ viewer.default_position = "center" -- default image position
 viewer.drag_button = "MouseLeft"   -- mouse button to drag image
 viewer.autopos = "center"          -- center images smaller than the window
 viewer.loop = true                 -- image list loop mode
-viewer.preload = 1                 -- number of images to preload
-viewer.history = 1                 -- number of images in history cache
+viewer.preload = 4                 -- number of images to preload
+viewer.history = 2                 -- number of images in history cache
 viewer.mark_color = theme.mark     -- mark icon color
 viewer.pinch_factor = 1.0          -- pinch gesture factor
 -- Info panels, rebuilt per image. Swayimg drops a line whose field is
@@ -500,7 +526,7 @@ set_text(viewer, viewer_text(nil))
 viewer.on_image_change(function()
   set_text(viewer, viewer_text(viewer.get_image()))
 end)
-viewer.set_window_background("extend")                         -- blurred copy of the image fills the window
+viewer.set_window_background(theme.bg_hard)                     -- solid backdrop (a blurred copy is slow on big photos)
 viewer.set_image_chessboard(16, theme.bg, theme.bg1)           -- transparency grid
 
 -- Scroll, like in a browser: Ctrl + scroll zooms at the pointer, plain scroll
@@ -605,8 +631,8 @@ add_help(viewer, { "Return", "s" }, "gallery / slideshow")
 -- Files
 bind(viewer, { "x", "Insert" }, function() viewer.mark_image() end, "mark image")
 bind(viewer, "p", print_current(viewer))
-bind(viewer, "Shift+p", print_marked)
-add_help(viewer, { "p", "Shift+p" }, "print path / marked paths")
+bind(viewer, "Shift+p", copy_marked)
+add_help(viewer, { "p", "Shift+p" }, "print path / copy marked paths")
 bind(viewer, "y", copy_path(viewer))
 bind(viewer, "Shift+y", copy_image(viewer))
 add_help(viewer, { "y", "Shift+y" }, "copy path / image")
@@ -636,7 +662,7 @@ slideshow.history = 0                     -- number of images in history cache
 slideshow.drag_button = "MouseLeft"       -- mouse button to drag image
 slideshow.mark_color = theme.mark         -- mark icon color
 set_text(slideshow, { topleft = panel({ line("{name}") }) })
-slideshow.set_window_background("extend") -- blurred copy of the image fills the window
+slideshow.set_window_background(theme.bg_hard) -- solid backdrop
 slideshow.set_image_chessboard(16, theme.bg, theme.bg1) -- transparency grid
 
 bind(slideshow, { "j", "l", "space", "Right", "Next" }, open_image(slideshow, "next"), "next image")
@@ -729,8 +755,8 @@ add_help(gallery, { "Return", "s" }, "open in viewer / slideshow")
 -- Files (same keys as in the viewer)
 bind(gallery, { "x", "Insert" }, function() gallery.mark_image() end, "mark image")
 bind(gallery, "p", print_current(gallery))
-bind(gallery, "Shift+p", print_marked)
-add_help(gallery, { "p", "Shift+p" }, "print path / marked paths")
+bind(gallery, "Shift+p", copy_marked)
+add_help(gallery, { "p", "Shift+p" }, "print path / copy marked paths")
 bind(gallery, "y", copy_path(gallery))
 bind(gallery, "Shift+y", copy_image(gallery))
 add_help(gallery, { "y", "Shift+y" }, "copy path / image")
