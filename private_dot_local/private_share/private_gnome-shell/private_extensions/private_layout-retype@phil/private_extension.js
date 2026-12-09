@@ -12,7 +12,9 @@
 // Text fields: reads the text around the cursor and replaces it through the
 // input-method protocol (text-input-v3), as GNOME's on-screen keyboard does.
 // No selecting and no key presses, so whatever happened in the field before
-// (Ctrl+Backspace, paste, clicks) doesn't matter. Password fields are skipped.
+// (Ctrl+Backspace, paste, clicks) doesn't matter. Password fields work this
+// way only (AltGr+Shift+Space takes the whole password), never through the
+// selection below.
 //
 // Elsewhere (terminals, Zed, apps without text-input): falls back
 // to the primary selection and types the result through gnome-shell's own
@@ -73,16 +75,6 @@ export default class LayoutRetypeExtension extends Extension {
                 Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW);
             this._actions.set(action, line);
         }
-        // The overview search entry also gets F22/F23 as key presses, in case the
-        // grab doesn't fire there. When it does, the entry never sees them.
-        this._searchText = Main.overview.searchEntry?.clutter_text ?? null;
-        this._searchKeyId = this._searchText?.connect('key-press-event', (_a, event) => {
-            const sym = event.get_key_symbol();
-            if (sym !== Clutter.KEY_F22 && sym !== Clutter.KEY_F23)
-                return Clutter.EVENT_PROPAGATE;
-            this._retype(sym === Clutter.KEY_F23);
-            return Clutter.EVENT_STOP;
-        });
         this._accelId = global.display.connect('accelerator-activated', (_d, action) => {
             if (this._actions.has(action))
                 this._retype(this._actions.get(action));
@@ -91,8 +83,6 @@ export default class LayoutRetypeExtension extends Extension {
 
     disable() {
         global.display.disconnect(this._accelId);
-        if (this._searchKeyId)
-            this._searchText.disconnect(this._searchKeyId);
         for (const action of this._actions.keys()) {
             global.display.ungrab_accelerator(action);
             Main.wm.allowKeybinding(Meta.external_binding_name_for_action(action),
@@ -105,8 +95,6 @@ export default class LayoutRetypeExtension extends Extension {
         this._tables = null;
         this._keyboard = null;
         this._accelId = null;
-        this._searchText = null;
-        this._searchKeyId = null;
     }
 
     async _retype(line) {
@@ -136,9 +124,6 @@ export default class LayoutRetypeExtension extends Extension {
         // gnome-shell's own entries (overview search): edit the text directly.
         const shellText = global.stage.get_key_focus();
         if (shellText instanceof Clutter.Text) {
-            const purpose = shellText.get_input_purpose();
-            if (shellText.get_password_char() !== 0 || purpose === PASSWORD || purpose === PIN)
-                return;
             const target = await this._replaceInField(this._shellField(shellText),
                 line, tables, current);
             if (target !== null && target !== undefined)
@@ -147,14 +132,19 @@ export default class LayoutRetypeExtension extends Extension {
         }
 
         const im = Main.inputMethod;
-        if (im.contentPurpose === PASSWORD || im.contentPurpose === PIN)
-            return;
         let target; // undefined: the field gave no text, use the selection
         const appId = Shell.WindowTracker.get_default().focus_app?.get_id()
             ?.replace(/\.desktop$/, '');
         if (im.currentFocus && im.contentPurpose !== TERMINAL && !im.hasPreedit() &&
             !STALE_TEXT_APPS.has(appId))
             target = await this._replaceInField(im, line, tables, current);
+        // A password field is converted only from its own text. Typing the
+        // selection there would put in whatever was selected last, unseen.
+        const secret = im.contentPurpose === PASSWORD || im.contentPurpose === PIN;
+        if (target === undefined && secret) {
+            console.log(`layout-retype: ${appId ?? 'unknown app'} gives no password field text`);
+            return;
+        }
         let via = 'field text';
         if (target === undefined) {
             via = 'primary selection';
