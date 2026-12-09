@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Nautilus script: turn the selected .jxl files back into JPEGs, ready to send
+# to the phone or upload to Google Photos. For files made with
+# `cjxl --lossless_jpeg=1` this restores the original JPEG bit for bit (EXIF,
+# date and GPS included). Selected .jpg/.jpeg files are copied as they are,
+# so a mixed selection works too. Results go to /tmp/jxl-to-jpg, which opens
+# when done; the photo library itself is not touched.
+set -u
+out=/tmp/jxl-to-jpg
+mkdir -p "$out"
+
+if ! command -v djxl >/dev/null; then
+  notify-send -a "JXL to JPG" -i dialog-error "djxl not found" \
+    "Install libjxl (NixOS) or libjxl-tools (Ubuntu)."
+  exit 1
+fi
+
+ok=0 failed=0 skipped=0
+for f in "$@"; do
+  if [[ ! -f $f ]]; then skipped=$((skipped + 1)); continue; fi
+  name=${f##*/}
+  stem=${name%.*}
+  case ${name,,} in
+    *.jxl)
+      if djxl --quiet "$f" "$out/$stem.jpg" 2>/dev/null; then
+        touch -r "$f" "$out/$stem.jpg"
+        ok=$((ok + 1))
+      else
+        rm -f "$out/$stem.jpg"
+        failed=$((failed + 1))
+      fi
+      ;;
+    *.jpg | *.jpeg)
+      cp -p "$f" "$out/" && ok=$((ok + 1)) || failed=$((failed + 1))
+      ;;
+    *) skipped=$((skipped + 1)) ;;
+  esac
+done
+
+msg="$ok JPEG(s) in $out"
+((failed)) && msg+=", $failed failed"
+((skipped)) && msg+=", $skipped skipped (not JXL/JPEG)"
+if ((failed)); then
+  notify-send -a "JXL to JPG" -i dialog-warning "Done with errors" "$msg"
+else
+  notify-send -a "JXL to JPG" -i camera-photo "Ready to send" "$msg"
+fi
+((ok)) && xdg-open "$out" >/dev/null 2>&1 &
