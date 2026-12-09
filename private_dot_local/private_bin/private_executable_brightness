@@ -1,22 +1,28 @@
 #!/usr/bin/env bash
-# brightness up|down [percent]. Hardware brightness of the panel (brillo) and
-# external monitors (DDC/CI). Without a percent, 2 on the panel and 5 on a
-# monitor, for the mouse wheel: it sends many ticks, and DDC is slow (~120ms a
-# step), so a monitor gets fewer, bigger ones. Keys ask for more, e.g.
-# `brightness up 4`, the same on every display.
+# brightness up|down [percent]. Brightness of the display under the pointer:
+# the panel through GNOME (or brillo), external monitors over DDC/CI.
+# Without a percent it is a mouse wheel tick: 2% on the panel, 1% on a monitor
+# (its ticks all count, see below). Ticks that come while a step
+# runs add up to the next one, so the speed follows the spin. With a percent
+# (keys, e.g. `brightness up 4`), repeats that come meanwhile are dropped
+# instead, so a held key keeps a steady pace.
 
 export LC_ALL=C # awk prints decimals with a dot, which busctl needs
 
 case $1 in
-    up)   sign=+ brillo_op=-A ;;
-    down) sign=- brillo_op=-U ;;
+    up)   tick=+ ;;
+    down) tick=- ;;
     *)    echo "usage: ${0##*/} up|down [percent]" >&2; exit 2 ;;
 esac
-panel_step=${2:-2} monitor_step=${2:-5}
-[[ $panel_step =~ ^[1-9][0-9]*$ ]] || { echo "percent: a positive whole number" >&2; exit 2; }
+percent=${2:-2}
+monitor_percent=${2:-1}
+[[ $percent =~ ^[1-9][0-9]*$ ]] || { echo "percent: a positive whole number" >&2; exit 2; }
 
-# Drop key repeats while a step is still running
-exec 9>"${XDG_RUNTIME_DIR:?}/brightness.lock"
+# Wheel ticks note themselves down before the lock, as in volume: whoever holds
+# it applies all that piled up. Key presses don't, so their repeats are dropped.
+dir=${XDG_RUNTIME_DIR:?}
+[[ -n $2 ]] || printf %s "$tick" >>"$dir/brightness.ticks"
+exec 9>"$dir/brightness.lock"
 flock -n 9 || exit 0
 
 # Displays to adjust: the monitor under the pointer, from the pointer-monitor
@@ -28,10 +34,9 @@ lid=open
 grep -iq "closed" /proc/acpi/button/lid/*/state 2>/dev/null && lid=closed
 
 # External monitors are addressed by I2C bus, read from sysfs. That skips
-# ddcutil's display detection, and --skip-ddc-checks its per-call probing:
-# ~400ms -> ~120ms per step.
+# ddcutil's display detection, and --skip-ddc-checks its per-call probing.
 # DP exposes its AUX bus as an i2c-N child; HDMI only has the ddc link.
-panel= level= buses=()
+panel= buses=()
 for c in /sys/class/drm/card*-*; do
     conn=${c##*/}; conn=${conn#card*-}
     [[ "$(cat "$c/status" 2>/dev/null)" == connected ]] || continue
@@ -49,24 +54,88 @@ for c in /sys/class/drm/card*-*; do
 done
 ddc() { ddcutil --bus "$1" --skip-ddc-checks "${@:2}"; }
 
-# Step the picked displays in parallel, the panel smoothly
-[[ -n $panel ]] && brillo -q $brillo_op $panel_step -u 200000 &
-for bus in "${buses[@]}"; do
-    ddc "$bus" setvcp 10 $sign $monitor_step --noverify &
-done
-wait
+# A monitor's value and maximum, kept in $dir between steps: an absolute write
+# takes ~70ms, a relative one ~110ms (it reads first), a read ~60ms. Read again
+# after 10s without a step, in case the monitor's own buttons changed it.
+monitor_value() {
+    local cache=$dir/brightness.ddc-$1
+    if [[ -f $cache ]] && (( EPOCHSECONDS - $(stat -c %Y "$cache") < 10 )); then
+        cat "$cache"
+    else
+        ddc "$1" getvcp 10 --terse 2>/dev/null | awk '$5 {print $4, $5}'
+    fi
+}
+monitor_step() { # bus, signed percent
+    local cache=$dir/brightness.ddc-$1 value max new
+    read -r value max < <(monitor_value "$1")
+    [[ -n $max ]] || return
+    new=$(( value + max * $2 / 100 ))
+    (( new < 0 )) && new=0
+    (( new > max )) && new=$max
+    if ddc "$1" setvcp 10 "$new" --noverify; then
+        echo "$new $max" >"$cache"
+    else
+        rm -f "$cache"
+    fi
+}
 
-# Level in percent: the panel's, or the first external monitor's (only one is
-# queried to save time).
-if [[ -n $panel ]]; then
-    level=$(brillo)
-elif (( ${#buses[@]} )); then
-    level=$(ddc "${buses[0]}" getvcp 10 --terse 2>/dev/null | awk '$5 {print $4 * 100 / $5}')
+# One step of the picked displays, in parallel: signed percent for the panel,
+# then for monitors.
+gnome=
+step() {
+    gnome=
+    # The panel goes through GNOME (pointer-monitor's StepBrightness), like the
+    # Quick Settings slider: the slider follows, GNOME shows its OSD and keeps
+    # the level over idle dimming and logins. -- so that busctl doesn't take a
+    # negative delta for an option.
+    if [[ -n $panel ]]; then
+        [[ $(busctl --user -- call org.gnome.Shell /org/gnome/Shell/Extensions/PointerMonitor \
+            org.gnome.Shell.Extensions.PointerMonitor StepBrightness d \
+            "$(awk "BEGIN {print $1 / 100}")" 2>/dev/null) == "b true" ]] && gnome=1
+        # Otherwise (GNOME before 49, extension not loaded) brillo, with a fade.
+        # Linear percent, not brillo's exponential -q: the driver's scale is
+        # already perceptual (/sys/class/backlight/*/scale is "non-linear"), and
+        # both together make the steps tiny near 0 and big in the middle.
+        if [[ -z $gnome ]]; then
+            if (( $1 > 0 )); then brillo -A "${1#+}" -u 80000 & else brillo -U "${1#-}" -u 80000 & fi
+        fi
+    fi
+    for bus in "${buses[@]}"; do
+        monitor_step "$bus" "$2" &
+    done
+    wait
+
+    # GNOME showed its own OSD. Else the level in percent: the panel's, or the
+    # first external monitor's.
+    [[ -n $gnome ]] && return
+    local level= value max
+    if [[ -n $panel ]]; then
+        level=$(brillo)
+    elif (( ${#buses[@]} )); then
+        read -r value max 2>/dev/null < "$dir/brightness.ddc-${buses[0]}" &&
+            level=$(( value * 100 / max ))
+    fi
+    [[ -n $level ]] || return
+    # GNOME's OSD, from the pointer-monitor extension. Skipped without it.
+    busctl --user call org.gnome.Shell /org/gnome/Shell/Extensions/PointerMonitor \
+        org.gnome.Shell.Extensions.PointerMonitor ShowOsd sd display-brightness-symbolic \
+        "$(awk "BEGIN {print $level / 100}")" 2>/dev/null
+}
+
+if [[ -n $2 ]]; then
+    step "$tick$percent" "$tick$monitor_percent"
+    # GNOME applies its step at once: hold the lock a moment, so a held key
+    # keeps about 10 steps a second (brillo's fade and DDC take about as long).
+    [[ -n $gnome ]] && sleep 0.08
+    exit 0
 fi
-[[ -n $level ]] || exit 0
 
-# GNOME's OSD, from the pointer-monitor extension. Skipped without it.
-busctl --user call org.gnome.Shell /org/gnome/Shell/Extensions/PointerMonitor \
-    org.gnome.Shell.Extensions.PointerMonitor ShowOsd sd display-brightness-symbolic \
-    "$(awk "BEGIN {print $level / 100}")" 2>/dev/null
+while [[ -s $dir/brightness.ticks ]]; do
+    # Moved away before reading: a tick written meanwhile starts a new file.
+    mv "$dir/brightness.ticks" "$dir/brightness.work" || break
+    ticks=$(<"$dir/brightness.work")
+    ups=${ticks//-/} downs=${ticks//+/}
+    net=$(( ${#ups} - ${#downs} ))
+    (( net )) && step $(( net * percent )) $(( net * monitor_percent ))
+done
 exit 0
