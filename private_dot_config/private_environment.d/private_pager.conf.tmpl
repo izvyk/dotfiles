@@ -1,0 +1,5 @@
+# Man pages through bat (its theme and syntax colours), in every shell and app.
+# col -bx turns groff's overstrikes into plain text, which MANROFFOPT=-c asks
+# groff for in the first place.
+MANPAGER="sh -c 'col -bx | {{ if eq .chezmoi.osRelease.id "ubuntu" }}batcat{{ else }}bat{{ end }} -l man -p'"
+MANROFFOPT=-c

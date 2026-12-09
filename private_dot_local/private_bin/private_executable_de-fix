@@ -5,8 +5,12 @@
 text=$(wl-paste --type text --no-newline 2>/dev/null)
 [ -n "$text" ] || exit 0
 
-if ! fixed=$(printf '%s' "$text" | aichat -r de-fix 2>&1); then
-  notify-send -u critical "de-fix failed" "$fixed"
+# aichat's messages go to a file, so a warning can't end up in the clipboard
+err=$(mktemp) || exit 1
+trap 'rm -f "$err"' EXIT
+
+if ! fixed=$(printf '%s' "$text" | aichat -r de-fix 2>"$err"); then
+  notify-send -u critical "de-fix failed" "$(cat "$err")"
   exit 1
 fi
 printf '%s' "$fixed" | wl-copy

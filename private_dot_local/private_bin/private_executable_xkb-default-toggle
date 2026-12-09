@@ -1,7 +1,7 @@
 #!/bin/sh
-# Toggle between my keyboard (izvyk layouts, Caps as Escape, remapping services)
-# and stock German. Bound to Super+Delete in GNOME. Each service needs a
-# NOPASSWD sudoers rule for "systemctl start|stop <name>.service".
+# Toggle between my keyboard (izvyk layouts, remapping services: keyd makes
+# Caps Escape/Ctrl) and stock German. Bound to Super+Delete in GNOME. Each
+# service needs a NOPASSWD sudoers rule for "systemctl start|stop <name>.service".
 
 schema=org.gnome.desktop.input-sources
 services="keyd logid"
@@ -13,12 +13,20 @@ case $(gsettings get $schema sources) in
     action=stop title="Keyboard: default" body="German; $services off" ;;
   *)
     gsettings set $schema sources "[('xkb', 'us+izvyk'), ('xkb', 'ru+izvyk')]"
-    gsettings set $schema xkb-options "['caps:escape', 'fkeys:basic_13-24']"
-    action=start title="Keyboard: custom" body="US/RU izvyk, Caps is Escape, F13-F24 plain; $services on" ;;
+    gsettings set $schema xkb-options "['fkeys:basic_13-24']"
+    action=start title="Keyboard: custom" body="US/RU izvyk, F13-F24 plain; $services on" ;;
 esac
 
+# Started from a shortcut there is no terminal for a password prompt: -n fails
+# at once instead, and the notification says so.
+failed=
 for s in $services; do
-  sudo systemctl $action "$s.service"
+  sudo -n systemctl $action "$s.service" || failed="$failed $s"
 done
 
-notify-send -e -i input-keyboard-symbolic "$title" "$body"
+if [ -n "$failed" ]; then
+  notify-send -e -u critical -i input-keyboard-symbolic "$title" \
+    "$body, but could not $action:$failed (sudoers rule missing?)"
+else
+  notify-send -e -i input-keyboard-symbolic "$title" "$body"
+fi

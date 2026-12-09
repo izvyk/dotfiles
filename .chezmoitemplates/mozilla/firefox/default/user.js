@@ -47,7 +47,7 @@ user_pref("font.name-list.emoji", "Apple Emoji, Noto Color Emoji, Twemoji Mozill
 // --- Media -------------------------------------------------------------------
 
 user_pref("media.eme.enabled", true);                  // DRM, for Netflix, Spotify and the like
-{{- if eq .chezmoi.hostname "buratino" }}
+{{- if ne .chezmoi.hostname "malvina" }}
 // buratino's Ryzen 4600U (Renoir) has no AV1 hardware decoder. With AV1 off,
 // YouTube serves VP9, which it decodes in hardware.
 user_pref("media.av1.enabled", false);

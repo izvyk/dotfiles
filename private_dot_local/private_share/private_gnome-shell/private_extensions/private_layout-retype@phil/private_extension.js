@@ -1,7 +1,8 @@
 // Retype text in the other keyboard layout, Punto Switcher style:
 //   AltGr+Space        the word before the cursor, or the selection
 //   AltGr+Shift+Space  the whole line before the cursor
-// (keyd in nixos-config turns these into F22 and F23, which are grabbed here.)
+// (keyd turns these into F22 and F23, which are grabbed here; on buratino its
+// config is in nixos-config.)
 // With the cursor at the very start of a field, both take all of its text:
 // that is how Firefox reports Ctrl+A. At a later line start, the line after it.
 // Each word goes from its own layout to the other ("ghbdtn тшч" → "привет
@@ -37,7 +38,7 @@ const KEY_LEFTSHIFT = 42; // evdev code
 const HELD = Clutter.ModifierType.SHIFT_MASK | Clutter.ModifierType.CONTROL_MASK |
     Clutter.ModifierType.MOD1_MASK | Clutter.ModifierType.MOD4_MASK |
     Clutter.ModifierType.SUPER_MASK | Clutter.ModifierType.HYPER_MASK |
-    Clutter.ModifierType.META_MASK;
+    Clutter.ModifierType.META_MASK | Clutter.ModifierType.MOD5_MASK; // MOD5: AltGr
 const {PASSWORD, PIN, TERMINAL} = Clutter.InputContentPurpose;
 // Apps whose field text in mutter goes stale or isn't really the text:
 // Zed sends it only on input-method events, and Ghostty is a terminal
@@ -72,6 +73,16 @@ export default class LayoutRetypeExtension extends Extension {
                 Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW);
             this._actions.set(action, line);
         }
+        // The overview search entry also gets F22/F23 as key presses, in case the
+        // grab doesn't fire there. When it does, the entry never sees them.
+        this._searchText = Main.overview.searchEntry?.clutter_text ?? null;
+        this._searchKeyId = this._searchText?.connect('key-press-event', (_a, event) => {
+            const sym = event.get_key_symbol();
+            if (sym !== Clutter.KEY_F22 && sym !== Clutter.KEY_F23)
+                return Clutter.EVENT_PROPAGATE;
+            this._retype(sym === Clutter.KEY_F23);
+            return Clutter.EVENT_STOP;
+        });
         this._accelId = global.display.connect('accelerator-activated', (_d, action) => {
             if (this._actions.has(action))
                 this._retype(this._actions.get(action));
@@ -80,6 +91,8 @@ export default class LayoutRetypeExtension extends Extension {
 
     disable() {
         global.display.disconnect(this._accelId);
+        if (this._searchKeyId)
+            this._searchText.disconnect(this._searchKeyId);
         for (const action of this._actions.keys()) {
             global.display.ungrab_accelerator(action);
             Main.wm.allowKeybinding(Meta.external_binding_name_for_action(action),
@@ -92,6 +105,8 @@ export default class LayoutRetypeExtension extends Extension {
         this._tables = null;
         this._keyboard = null;
         this._accelId = null;
+        this._searchText = null;
+        this._searchKeyId = null;
     }
 
     async _retype(line) {

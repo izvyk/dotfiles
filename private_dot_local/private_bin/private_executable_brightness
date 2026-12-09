@@ -1,34 +1,27 @@
 #!/usr/bin/env bash
-# brightness up|down. Hardware brightness of the panel (brillo) and external
-# monitors (DDC/CI). Below hardware 0% it continues with software dimming
-# (wl-gammarelay, sway only; on GNOME it isn't running and is skipped).
+# brightness up|down [percent]. Hardware brightness of the panel (brillo) and
+# external monitors (DDC/CI). Without a percent, 2 on the panel and 5 on a
+# monitor, for the mouse wheel: it sends many ticks, and DDC is slow (~120ms a
+# step), so a monitor gets fewer, bigger ones. Keys ask for more, e.g.
+# `brightness up 4`, the same on every display.
 
 export LC_ALL=C # awk prints decimals with a dot, which busctl needs
 
 case $1 in
     up)   sign=+ brillo_op=-A ;;
     down) sign=- brillo_op=-U ;;
-    *)    echo "usage: ${0##*/} up|down" >&2; exit 2 ;;
+    *)    echo "usage: ${0##*/} up|down [percent]" >&2; exit 2 ;;
 esac
+panel_step=${2:-2} monitor_step=${2:-5}
+[[ $panel_step =~ ^[1-9][0-9]*$ ]] || { echo "percent: a positive whole number" >&2; exit 2; }
 
 # Drop key repeats while a step is still running
 exec 9>"${XDG_RUNTIME_DIR:?}/brightness.lock"
 flock -n 9 || exit 0
 
-gamma() {
-    busctl --user -- call rs.wl-gammarelay / rs.wl.gammarelay UpdateBrightness d "${sign}0.01" 2>/dev/null
-}
-
-# Software dimming active (below 1): hardware is at 0, keep adjusting software
-sw=$(busctl --user get-property rs.wl-gammarelay / rs.wl.gammarelay Brightness 2>/dev/null || echo 'd 1')
-if [[ $sw != "d 1" ]]; then
-    gamma
-    exit
-fi
-
 # Displays to adjust: the monitor under the pointer, from the pointer-monitor
-# GNOME extension (several connectors if mirrored). Without it (sway, or the
-# extension not loaded) fall back to the lid: open -> panel, closed -> externals.
+# GNOME extension (several connectors if mirrored). Without it (extension not
+# loaded) fall back to the lid: open -> panel, closed -> externals.
 connectors=($(busctl --user call org.gnome.Shell /org/gnome/Shell/Extensions/PointerMonitor \
     org.gnome.Shell.Extensions.PointerMonitor GetConnectors 2>/dev/null | cut -d' ' -f3- | tr -d '"'))
 lid=open
@@ -57,9 +50,9 @@ done
 ddc() { ddcutil --bus "$1" --skip-ddc-checks "${@:2}"; }
 
 # Step the picked displays in parallel, the panel smoothly
-[[ -n $panel ]] && brillo -q $brillo_op 2 -u 200000 &
+[[ -n $panel ]] && brillo -q $brillo_op $panel_step -u 200000 &
 for bus in "${buses[@]}"; do
-    ddc "$bus" setvcp 10 $sign 5 --noverify &
+    ddc "$bus" setvcp 10 $sign $monitor_step --noverify &
 done
 wait
 
@@ -71,9 +64,6 @@ elif (( ${#buses[@]} )); then
     level=$(ddc "${buses[0]}" getvcp 10 --terse 2>/dev/null | awk '$5 {print $4 * 100 / $5}')
 fi
 [[ -n $level ]] || exit 0
-
-# Going down past the hardware floor hands over to software dimming.
-[[ $1 == down ]] && awk "BEGIN {exit !($level < 1)}" && gamma
 
 # GNOME's OSD, from the pointer-monitor extension. Skipped without it.
 busctl --user call org.gnome.Shell /org/gnome/Shell/Extensions/PointerMonitor \

@@ -86,6 +86,8 @@ local ru = {
   -- The US "/" key types "." in RU. Side effect: US "." also triggers
   -- whatever is bound to "/".
   slash       = "period",
+  -- Shift+/ is "?" in US and "," in RU (RU has "?" on Shift+7).
+  question    = "comma",
 }
 
 local function split_key(key)
@@ -128,6 +130,7 @@ local function key_label(key)
   local mods, base = split_key(key)
   if base:match("^KP_") then return nil end  -- keypad duplicates: not listed
   if base == "plus" then return "+" end       -- Shift is implied
+  if base == "question" then return "?" end
   if mods == "Shift+" and base:match("^%l$") then return base:upper() end
   return mods .. (KEY_LABELS[base] or base)
 end
@@ -644,7 +647,7 @@ bind(viewer, { "Shift+d", "Shift+Delete" }, delete_image(viewer))
 add_help(viewer, { "d", "Shift+d", "Delete" }, "trash / delete permanently")
 
 bind(viewer, { "q", "Escape" }, quit, "quit")
-bind(viewer, "slash", show_help, "this help")
+bind(viewer, "Shift+question", show_help, "this help")
 
 -- Force scale mode on window resize (useful for tiling compositors)
 swayimg.on_window_resize(function()
@@ -675,7 +678,7 @@ bind(slideshow, "s", function()
 end, "stop slideshow")
 bind(slideshow, { "Return", "KP_Enter" }, set_mode("gallery"), "gallery")
 bind(slideshow, { "q", "Escape" }, quit, "quit")
-bind(slideshow, "slash", show_help, "this help")
+bind(slideshow, "Shift+question", show_help, "this help")
 
 --------------------------------------------------------------------------------
 -- Gallery mode
@@ -768,4 +771,4 @@ bind(gallery, { "Shift+d", "Shift+Delete" }, delete_image(gallery))
 add_help(gallery, { "d", "Shift+d", "Delete" }, "trash / delete permanently")
 
 bind(gallery, { "q", "Escape" }, quit, "quit")
-bind(gallery, "slash", show_help, "this help")
+bind(gallery, "Shift+question", show_help, "this help")

@@ -26,8 +26,6 @@ for dir in ~/.local/bin ~/go/bin; do
 done
 unset dir
 
-export GPG_TTY="$(tty)"
-
 # History: big, no duplicates, written after every command so other shells
 # and a crash don't lose it.
 HISTCONTROL=ignoreboth:erasedups
@@ -64,13 +62,10 @@ alias alert='notify-send --urgency=low -i "$([ $? = 0 ] && echo terminal || echo
 adm() { fish -c adm; }
 [[ -e ~/.config/fish/functions/conf.fish ]] && conf() { fish -c conf; }
 
-# bat is batcat on Debian/Ubuntu; the theme is in ~/.config/bat/config
+# bat is batcat on Debian/Ubuntu; the theme is in ~/.config/bat/config, and
+# man pages go through it via MANPAGER in ~/.config/environment.d/pager.conf
 bat=$(command -v bat || command -v batcat)
-if [[ -n $bat ]]; then
-    export MANPAGER="sh -c 'col -bx | $bat -l man -p'"
-    export MANROFFOPT='-c' # Fix escape sequences in bat
-    alias bat="$bat" cat="$bat"
-fi
+[[ -n $bat ]] && alias bat="$bat" cat="$bat"
 unset bat
 
 # yazi, cd into the directory it was left in

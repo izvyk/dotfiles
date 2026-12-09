@@ -22,8 +22,10 @@ exec 9>"$dir/volume.lock"
 flock -n 9 || exit 0
 
 while [[ -s $dir/volume.ticks ]]; do
-    ticks=$(<"$dir/volume.ticks")
-    : >"$dir/volume.ticks"
+    # Moved away before reading: a tick written meanwhile starts a new file
+    # instead of being emptied with this one.
+    mv "$dir/volume.ticks" "$dir/volume.work" || break
+    ticks=$(<"$dir/volume.work")
 
     now=${EPOCHREALTIME/./} last=0
     [[ -f $dir/volume.last ]] && last=$(<"$dir/volume.last")

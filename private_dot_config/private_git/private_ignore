@@ -21,10 +21,6 @@ Session.vim
 .idea/
 .zed/
 
-# Claude Code, per-user files
-.claude/settings.local.json
-CLAUDE.local.md
-
 # Secrets, a safety net (.envrc and .env.example stay visible)
 .env
 .env.local
@@ -53,5 +49,6 @@ result-*
 
 # Claude Code
 **/.claude/.cc-writes/
-# Per-person Claude Code settings: never committed.
+# Per-person Claude Code settings and notes: never committed.
 **/.claude/settings.local.json
+CLAUDE.local.md

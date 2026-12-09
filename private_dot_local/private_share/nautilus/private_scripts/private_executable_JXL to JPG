@@ -3,17 +3,24 @@
 # to the phone or upload to Google Photos. For files made with
 # `cjxl --lossless_jpeg=1` this restores the original JPEG bit for bit (EXIF,
 # date and GPS included). Selected .jpg/.jpeg files are copied as they are,
-# so a mixed selection works too. Results go to /tmp/jxl-to-jpg, which opens
-# when done; the photo library itself is not touched.
+# so a mixed selection works too. Each run gets its own /tmp/jxl-to-jpg.XXXXXX,
+# which opens when done, so only this selection is in it; equal names get a
+# _2, _3 suffix instead of overwriting. The photo library itself is not touched.
 set -u
-out=/tmp/jxl-to-jpg
-mkdir -p "$out"
-
 if ! command -v djxl >/dev/null; then
   notify-send -a "JXL to JPG" -i dialog-error "djxl not found" \
     "Install libjxl (NixOS) or libjxl-tools (Ubuntu)."
   exit 1
 fi
+
+out=$(mktemp -d -t jxl-to-jpg.XXXXXX) || exit 1
+
+# $out/<stem><ext>, or with _2, _3 ... if that is taken
+free_name() {
+  local name=$out/$1$2 n=1
+  while [[ -e $name ]]; do n=$((n + 1)); name=$out/$1_$n$2; done
+  printf '%s' "$name"
+}
 
 ok=0 failed=0 skipped=0
 for f in "$@"; do
@@ -22,22 +29,24 @@ for f in "$@"; do
   stem=${name%.*}
   case ${name,,} in
     *.jxl)
-      if djxl --quiet "$f" "$out/$stem.jpg" 2>/dev/null; then
-        touch -r "$f" "$out/$stem.jpg"
+      jpg=$(free_name "$stem" .jpg)
+      if djxl --quiet "$f" "$jpg" 2>/dev/null; then
+        touch -r "$f" "$jpg"
         ok=$((ok + 1))
       else
-        rm -f "$out/$stem.jpg"
+        rm -f "$jpg"
         failed=$((failed + 1))
       fi
       ;;
     *.jpg | *.jpeg)
-      cp -p "$f" "$out/" && ok=$((ok + 1)) || failed=$((failed + 1))
+      cp -p "$f" "$(free_name "$stem" ".${name##*.}")" && ok=$((ok + 1)) || failed=$((failed + 1))
       ;;
     *) skipped=$((skipped + 1)) ;;
   esac
 done
 
 msg="$ok JPEG(s) in $out"
+((ok)) || msg="No JPEGs"
 ((failed)) && msg+=", $failed failed"
 ((skipped)) && msg+=", $skipped skipped (not JXL/JPEG)"
 if ((failed)); then
@@ -45,4 +54,5 @@ if ((failed)); then
 else
   notify-send -a "JXL to JPG" -i camera-photo "Ready to send" "$msg"
 fi
+((ok)) || rmdir "$out"
 ((ok)) && xdg-open "$out" >/dev/null 2>&1 &
