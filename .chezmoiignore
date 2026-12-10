@@ -1,27 +1,24 @@
-# Notes for agents working on this repo, not a dotfile.
+# Notes for agents and the owner working on this repo, not dotfiles.
 AGENTS.md
+TODO.md
 
 .config/yazi/flavors/
 .config/yazi/plugins/
 
-{{- if eq .chezmoi.osRelease.id "nixos" }}
+{{ if eq .chezmoi.osRelease.id "nixos" }}
 # On NixOS fonts.fontconfig.defaultFonts in nixos-config is authoritative.
 # Keep this Ubuntu-only so ~/.config/fontconfig/fonts.conf doesn't override it.
 .config/fontconfig/
 # upd comes from nixos-config (modules/upd.nix) there.
 .config/fish/functions/upd.fish
-{{- else }}
-# conf opens a root shell in /etc/nixos — meaningless off NixOS.
-.config/fish/functions/conf.fish
-{{- end }}
-
-{{ if eq .chezmoi.osRelease.id "ubuntu" }}
-.mozilla/
-{{ else }}
 snap/
 # xkb-data < 2.43 backport (see rules/evdev); NixOS has it natively.
 .config/xkb/rules/evdev
 .config/xkb/symbols/fkeys
+{{ else }}
+.mozilla/
+# Needs GNOME 49+ brightness API through pointer-monitor; Ubuntu 24.04 has GNOME 46.
+.local/bin/brightness
 {{ end }}
 
 {{ if not (stat (joinPath .chezmoi.homeDir ".config/chezmoi/key.txt")) }}

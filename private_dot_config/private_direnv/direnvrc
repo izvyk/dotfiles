@@ -1,0 +1,11 @@
+# Keep layouts (nix-direnv profiles, .direnv/bin on PATH, python venvs) out of
+# the project tree, under ~/.cache/direnv/layouts/<sha1 of dir><dir>. A
+# project dir is writable from the Claude sandbox; this cache is not, and
+# what direnv puts on PATH there also reaches commands that run unsandboxed.
+# From the direnv wiki; NixOS's /etc/direnv/direnvrc sources this file after
+# nix-direnv, which calls direnv_layout_dir at use time.
+direnv_layout_dir() {
+  local hash
+  hash=$(sha1sum <<<"$PWD")
+  echo "${XDG_CACHE_HOME:-$HOME/.cache}/direnv/layouts/${hash:0:40}${PWD//[^a-zA-Z0-9]/-}"
+}
