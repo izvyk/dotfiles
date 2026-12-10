@@ -11,13 +11,13 @@ git:
   # malvina's lazygit is 0.56; git.pagers became git.diffRenderers in 0.64.
   pagers:
     - colorArg: always
-      pager: delta --paging=never --hyperlinks --hyperlinks-file-link-format="lazygit-edit://{path}:{line}"
+      pager: delta --paging=never --hyperlinks-file-link-format="lazygit-edit://{path}:{line}"
     - colorArg: always
-      pager: delta --paging=never --side-by-side --wrap-max-lines=unlimited --hyperlinks --hyperlinks-file-link-format="lazygit-edit://{path}:{line}"
+      pager: delta --paging=never --side-by-side --wrap-max-lines=unlimited --hyperlinks-file-link-format="lazygit-edit://{path}:{line}"
 {{- else }}
   diffRenderers:
     - colorArg: always
-      command: delta --paging=never --hyperlinks --hyperlinks-file-link-format="lazygit-edit://{path}:{line}"
+      command: delta --paging=never --hyperlinks-file-link-format="lazygit-edit://{path}:{line}"
     - colorArg: always
-      command: delta --paging=never --side-by-side --wrap-max-lines=unlimited --hyperlinks --hyperlinks-file-link-format="lazygit-edit://{path}:{line}"
+      command: delta --paging=never --side-by-side --wrap-max-lines=unlimited --hyperlinks-file-link-format="lazygit-edit://{path}:{line}"
 {{- end }}

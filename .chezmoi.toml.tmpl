@@ -8,11 +8,9 @@ encryption = "age"
     useBuiltin = true
     identity = "~/.config/chezmoi/key.txt"
     recipient = "age1aquvd5hjcttsx2v37jcddp8kk5tpgz5ea295txpgku82v8h3a3uqdgra07"
-{{- if lookPath "delta" }}
 
 [diff]
     pager = "delta"
-{{- end }}
 
 [merge]
     command = "nvim"

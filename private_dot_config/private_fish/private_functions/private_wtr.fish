@@ -1,3 +1,3 @@
-function wtr --wraps='curl https://wttr.in' --description 'alias wtr=curl https://wttr.in'
-  curl https://wttr.in $argv;
+function wtr --description 'Weather, here or in the given place: wtr Berlin'
+    curl "https://wttr.in/$argv[1]"
 end

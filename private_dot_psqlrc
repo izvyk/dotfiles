@@ -1,34 +1,10 @@
-\set AUTOCOMMIT off
--- \timing on
--- EXPLAIN ANALYZE
+-- Transactions stay open until COMMIT, but only at the prompt: psql -c/-f and
+-- piped SQL would roll back on exit. No psql variable tells them apart, so ask
+-- the shell, whose parent is psql.
+\if `[ -t 0 ] && ! grep -qzE '^(-[^-]*[cf]|--(command|file))' /proc/$PPID/cmdline && echo on || echo off`
+    \set AUTOCOMMIT off
+\endif
 
--- Two-line red + blue
--- \set PROMPT1 '%[%033[0;1;34m%]%/%[%033[0;1;31m%] %x%[%033[0m%]\n%R%# '
-\set PROMPT2 '%R%# '
-
--- Powerline
--- \set PROMPT1 '%[%033[0;1;48;5;24m%] %/ %[%033[0;38;5;24m%]%[%033[0;1;38;5;196m%] %x\n%[%033[0;1;30;107m%]%R%#%[%033[0;97m%]%[%033[0m%] '
--- \set PROMPT2 '%[%033[0;1;30;107m%]%R%#%[%033[0;97m%]%[%033[0m%] '
--- \set PROMPT3 '%[%033[0;1;30;107m%]>>%[%033[0;97m%]%[%033[0m%] '
-
--- Colored default. Green + red
--- \set PROMPT1 '%[%033[0;1;32m%]%/%[%033[0m%]%R%[%033[0;1;91m%]%x%[%033[0m%]%# '
-
--- Colored default. Bold blue + bold red
--- \set PROMPT1 '%[%033[0;1;34m%]%/%[%033[0m%]%R%[%033[0;1;91m%]%x%[%033[0m%]%# '
-
--- Colored default. All bold blue + red
--- \set PROMPT1 '%[%033[0;1;34m%]%/%[%033[0;1m%]%R%[%033[0;1;91m%]%x%[%033[0;1m%]%#%[%033[0m%] '
-
--- Hide database name for multiline queries
--- \set PROMPT2 '%[%033[0;8m%]%/%[%033[0;1m%]%R%[%033[0;1;91m%]%x%[%033[0;1m%]%#%[%033[0m%] '
-
--- Colored default. Full powerline, blue + red
--- \set PROMPT1 '%[%033[0;1;48;5;24m%] %/ %[%033[0;107;38;5;24m%]%[%033[0;1;30;107m%] %R%[%033[0;1;107;38;5;196m%]%x%[%033[0;1;30;107m%]%#%[%033[0;97m%]%[%033[0m%] '
--- \set PROMPT2 '%[%033[0;8m%] %/ %[%033[0;30;107m%]%[%033[0;1;30;107m%] %R%[%033[0;1;107;38;5;196m%]%x%[%033[0;1;30;107m%]%#%[%033[0;97m%]%[%033[0m%] '
-
--- Colored default. Partial powerline, blue + red
+-- Prompt: partial powerline, blue + red
 \set PROMPT1 '%[%033[0;1;44m%] %/ %[%033[0;34m%]%[%033[0;1m%] %R%[%033[0;1;91m%]%x%[%033[0;1m%]%#%[%033[0m%] '
-
--- Colored default. Similar, but withour powerline glyths, blue + red
--- \set PROMPT1 '%[%033[0;1;48;5;24m%] %/ %[%033[0;38;5;24m%]|%[%033[0;1m%]%R%[%033[0;1;38;5;196m%]%x%[%033[0;1m%]%#%[%033[0m%] '
+\set PROMPT2 '%R%# '

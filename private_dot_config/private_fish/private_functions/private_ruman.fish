@@ -1,4 +1,3 @@
-function ruman --wraps='LANG=ru_RU.UTF-8 man' --description 'alias ruman=LANG=ru_RU.UTF-8 man'
-  LANG=ru_RU.UTF-8 man $argv
-        
+function ruman --wraps=man --description 'man in Russian'
+    man -L ru $argv
 end

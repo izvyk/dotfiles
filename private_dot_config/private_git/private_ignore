@@ -3,9 +3,6 @@
 # it would silently hide real directories, like Go's build/ or a committed bin/.
 
 # OS
-.DS_Store
-Thumbs.db
-._*
 .Trash-*
 .directory
 .fuse_hidden*
@@ -17,9 +14,6 @@ Thumbs.db
 *.swo
 .netrwhist
 Session.vim
-.vscode/
-.idea/
-.zed/
 
 # Secrets, a safety net (.envrc and .env.example stay visible)
 .env
@@ -42,9 +36,10 @@ __pycache__/
 # Node
 node_modules/
 
-# Nix, direnv
-result
-result-*
+# Nix, direnv. result only at the top, where nix build runs: deeper down it
+# can be a project's own directory, like a Go package.
+/result
+/result-*
 .direnv/
 
 # Claude Code

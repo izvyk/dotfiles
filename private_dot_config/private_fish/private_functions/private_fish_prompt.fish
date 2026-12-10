@@ -2,8 +2,6 @@ function fish_prompt --description 'Write out the prompt with ns (nix-shell wrap
     set -l last_pipestatus $pipestatus
     set -lx __fish_last_status $status # Export for __fish_print_pipestatus.
     set -l normal (set_color normal)
-    set -q fish_color_status
-    or set -g fish_color_status red
 
     # Color the prompt differently when we're root
     set -l color_cwd $fish_color_cwd
@@ -44,5 +42,4 @@ function fish_prompt --description 'Write out the prompt with ns (nix-shell wrap
     end
 
     echo -n -s (prompt_login)' ' (set_color $color_cwd) (prompt_pwd) $normal (fish_vcs_prompt) $normal $nix_info $yazi_info $status_sep $prompt_status $suffix " "
-    # echo -n -s (prompt_login)' ' (set_color $color_cwd) (prompt_pwd) $normal (fish_vcs_prompt) $normal " "$prompt_status $suffix " " # This is the original
 end

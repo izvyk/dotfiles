@@ -4,10 +4,8 @@
 # reachable over the tailnet only. Records are end-to-end encrypted with
 # the key in ~/.atuin/data/key.
 sync_address = "https://atuin.shorthair-inconnu.ts.net"
-# Updates come from nixpkgs.
-update_check = false
-# Up arrow stays fish's own prefix search through this session's history;
-# atuin's full search is on Ctrl-R.
+# Up arrow stays fish's own: commands containing what's typed, from fish's
+# whole history. atuin's full search is on Ctrl-R.
 bind_up_arrow = false
 
 [daemon]
@@ -18,4 +16,4 @@ autostart = true
 [threads]
 # Record coding agents' sessions (Claude Code reads its transcripts from
 # ~/.claude/projects) and sync them with the history.
-capture = true
+enabled = true
