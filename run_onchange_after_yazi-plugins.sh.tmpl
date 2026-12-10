@@ -1,7 +1,12 @@
 #!/bin/sh
 # Install the yazi plugins pinned in package.toml, again whenever it changes.
 # package.toml: {{ include "private_dot_config/private_yazi/private_package.toml" | sha256sum }}
+# Pins are full commit SHAs: git resolves a short rev as a tag or branch name
+# first, so the repo owner could redirect it. `ya pkg upgrade` writes short revs
+# back; lengthen them (git -C ~/.cache/yazi/packages/<dir> rev-parse HEAD).
 # --discard: an installed plugin whose pin moved looks "locally modified" to
 # ya. Plugins come only from package.toml, so the pin wins.
+# A failed install (offline) fails chezmoi apply after all files are written,
+# so the next apply retries it.
 command -v ya >/dev/null || exit 0
-ya pkg install --discard || echo "yazi plugins not installed; run: ya pkg install --discard" >&2
+ya pkg install --discard

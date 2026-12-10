@@ -2,7 +2,7 @@
 # Only changes from the defaults: `ya env` shows what yazi detected,
 # https://yazi-rs.github.io/docs/configuration/yazi has the rest.
 # Colours: yazi's default theme uses the terminal's named colours, so it
-# already follows the shared theme.
+# follows the shared theme; only file icons keep the preset's own hex colours.
 
 [mgr]
 sort_by = "natural" # 2.md before 10.md
@@ -23,7 +23,6 @@ prepend_fetchers = [
 ]
 # gvfs mounts (phones, SMB, SFTP) are remote, and preloading would download
 # every file in the folder. The hovered file still gets a preview.
-# Yazi can't expand $XDG_RUNTIME_DIR in globs, so the uid is filled in here.
 prepend_preloaders = [
-	{ url = "/run/user/{{ output "id" "-u" | trim }}/gvfs/**", run = "noop" },
+	{ url = "/run/user/*/gvfs/**", run = "noop" },
 ]
