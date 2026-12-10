@@ -7,6 +7,9 @@
 //   monitor under the pointer)
 //   ... StepBrightness d 0.04   -> b true   (the monitor under the pointer is 4%
 //   of its range brighter, through GNOME; false if GNOME has no backlight for it)
+// Session mode unlock-dialog keeps it enabled while the screen is locked: the
+// brightness keys run the script there too (their custom keybindings have
+// enable-in-lockscreen, set in nixos-config).
 import Gio from 'gi://Gio';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';

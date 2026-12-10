@@ -25,6 +25,7 @@ free_name() {
 ok=0 failed=0 skipped=0
 for f in "$@"; do
   if [[ ! -f $f ]]; then skipped=$((skipped + 1)); continue; fi
+  [[ $f == /* ]] || f=./$f # so that -x.jxl isn't taken for an option
   name=${f##*/}
   stem=${name%.*}
   case ${name,,} in

@@ -1,16 +1,20 @@
 // Light bar: a Quick Settings tile for the Yeelight Screen Light Bar Pro on
 // the Dell. The tile turns "wall light" on: the rear RGB light follows the
 // top half of that monitor, split into left and right, one colour per side
-// of the bar, 30 times a second (off after login; kept across the lock
+// of the bar, up to 20 times a second (off after login; kept across the lock
 // screen). Its menu has the rear brightness and the front (desk) light:
 // on/off, brightness and colour temperature. The tile is hidden while the
-// lamp doesn't answer (away from home), checked after network changes. The
-// check talks to the lamp: a DNS lookup can be answered from the cache of
-// the previous network.
+// lamp doesn't answer (away from home), checked after network changes and
+// every minute while hidden. The check talks to the lamp: a DNS lookup can
+// be answered from the cache of the previous network.
 //
-// Capture: the stage paints that area at about 1/20 size into a texture, as
+// Capture: the stage paints that area CAPTURE_WIDTH wide into a texture, as
 // GNOME's own screenshot keybinding does, so there's no ScreenCast portal and
-// no screen-sharing indicator.
+// no screen-sharing indicator. It only runs after the Dell's view was
+// repainted ('after-paint'; the redraw region of 'paint-view' would be finer,
+// but direct scanout of a fullscreen window skips that signal), and a frame
+// goes to the lamp only when a colour changed, so a still screen costs
+// nothing but a timer.
 //
 // Lamp (lamp15, fw 38, measured 2026-11-09):
 //   * colour frames go over the undocumented UDP session on port 55444:
@@ -51,27 +55,29 @@ const UDP_PORT = 55444;
 const MONITOR_PRODUCT = 'DELL S2725QC'; // the monitor the bar sits on
 const CT_MIN = 2700; // front light colour temperature range, K
 const CT_MAX = 6500;
-const FPS = 30;
+const FPS = 20; // enough for a fade with SMOOTHING_S; each capture costs a GPU readback
 const CAPTURE_WIDTH = 128; // pixels across the captured strip
 const SMOOTHING_S = 0.12; // time constant of the colour fade
 const SATURATION = 1.3; // averages come out washed-out; push them a bit
 const DARK = 0.04; // luma (0-1) below which a side goes dark...
 const WAKE = 0.06; // ...and above which it lights again
-const KEEPALIVE_S = 5;
+const KEEPALIVE_S = 5; // session keepalive; also repeats an unchanged frame, in case it was lost
 const SESSION_TIMEOUT_S = 16; // no reply for this long (keepalives are answered): new session
 const SESSION_RETRY_S = 2;
 const POWER_LOCK_MS = 1300; // the lamp ignores TCP commands ~1 s after a frame
 const COMMAND_GAP_MS = 250; // between TCP commands, so a slider drag stays under the quota
 const NETWORK_SETTLE_MS = 2000;
-// At home the lamp answers in well under a second; away, the DNS lookup
-// through Tailscale takes 10-15 s to fail.
-const CHECK_TIMEOUT_MS = 4000;
+const RECHECK_S = 60; // looks for the lamp this often while the tile is hidden
+// Per TCP command, lookup to reply. At home the lamp answers in well under a
+// second; away, the DNS lookup through Tailscale takes 10-15 s to fail.
+const TCP_TIMEOUT_MS = 4000;
+const MAX_REPLY_BYTES = 16384; // a reply and a few property notifications fit easily
 const ICON = 'display-brightness-symbolic';
 const DEBUG = false;
 
 Gio._promisify(Gio.SocketClient.prototype, 'connect_to_host_async');
 Gio._promisify(Gio.OutputStream.prototype, 'write_bytes_async');
-Gio._promisify(Gio.DataInputStream.prototype, 'read_line_async');
+Gio._promisify(Gio.InputStream.prototype, 'read_bytes_async');
 Gio._promisify(Gio.Resolver.prototype, 'lookup_by_name_async');
 Gio._promisify(Shell.Screenshot, 'composite_to_stream');
 
@@ -94,30 +100,49 @@ function nowMs() {
     return GLib.get_monotonic_time() / 1000;
 }
 
-// One command over TCP; resolves with the reply's result array.
-async function tcpCall(method, params, cancellable = null) {
-    const client = new Gio.SocketClient({timeout: 3});
-    const conn = await client.connect_to_host_async(LAMP_HOST, TCP_PORT, cancellable);
+// One command over TCP; resolves with the reply's result array. Bounded in
+// time and size, so whatever answers on the LAN can't hang or bloat it.
+async function tcpCall(method, params) {
+    const cancellable = new Gio.Cancellable();
+    const timeout = GLib.timeout_add(GLib.PRIORITY_DEFAULT, TCP_TIMEOUT_MS, () => {
+        cancellable.cancel();
+        return GLib.SOURCE_REMOVE;
+    });
     try {
-        const request = JSON.stringify({id: 1, method, params});
-        await conn.get_output_stream().write_bytes_async(
-            new GLib.Bytes(encoder.encode(`${request}\r\n`)), GLib.PRIORITY_DEFAULT, null);
-        const input = new Gio.DataInputStream({base_stream: conn.get_input_stream()});
-        for (;;) { // property notifications may come first
-            const [line] = await input.read_line_async(GLib.PRIORITY_DEFAULT, null);
-            if (line === null)
-                throw new Error(`${method}: connection closed`);
-            const text = decoder.decode(line).trim();
-            if (!text.startsWith('{"id"'))
-                continue;
-            debug(`tcp ${method} ${JSON.stringify(params)} -> ${text}`);
-            const reply = JSON.parse(text);
-            if (reply.error)
-                throw new Error(`${method}: ${reply.error.message}`);
-            return reply.result;
+        const conn = await new Gio.SocketClient().connect_to_host_async(LAMP_HOST, TCP_PORT, cancellable);
+        try {
+            const request = JSON.stringify({id: 1, method, params});
+            await conn.get_output_stream().write_bytes_async(
+                new GLib.Bytes(encoder.encode(`${request}\r\n`)), GLib.PRIORITY_DEFAULT, cancellable);
+            const input = conn.get_input_stream();
+            const lineDecoder = new TextDecoder();
+            let received = 0;
+            let text = '';
+            for (;;) { // property notifications may come first
+                const bytes = await input.read_bytes_async(4096, GLib.PRIORITY_DEFAULT, cancellable);
+                if (bytes.get_size() === 0)
+                    throw new Error(`${method}: connection closed`);
+                received += bytes.get_size();
+                if (received > MAX_REPLY_BYTES)
+                    throw new Error(`${method}: no reply in ${MAX_REPLY_BYTES} bytes`);
+                text += lineDecoder.decode(bytes.toArray(), {stream: true});
+                const lines = text.split('\n');
+                text = lines.pop(); // the unfinished line
+                const line = lines.map(l => l.trim()).find(l => l.startsWith('{"id"'));
+                if (!line)
+                    continue;
+                debug(`tcp ${method} ${JSON.stringify(params)} -> ${line}`);
+                const reply = JSON.parse(line);
+                if (reply.error)
+                    throw new Error(`${method}: ${reply.error.message}`);
+                return reply.result;
+            }
+        } finally {
+            conn.close(null);
         }
     } finally {
-        conn.close(null);
+        if (!cancellable.is_cancelled())
+            GLib.source_remove(timeout);
     }
 }
 
@@ -136,6 +161,8 @@ class Session {
         this._asked = -Infinity;
         this._keptAlive = 0;
         this._heard = 0;
+        this._lastFrame = null;
+        this._framedAt = 0;
     }
 
     close() {
@@ -206,9 +233,18 @@ class Session {
         }
     }
 
-    frame(left, right) {
+    // Sends the colours if they changed (or the session did), and repeats
+    // them every KEEPALIVE_S in case the last one was lost; the session
+    // itself lives on its keepalives. Returns whether a frame went out.
+    frame(left, right, now) {
+        const frame = `${this._token} ${left} ${right}`;
+        if (frame === this._lastFrame && now - this._framedAt < KEEPALIVE_S)
+            return false;
+        this._lastFrame = frame;
+        this._framedAt = now;
         this._send({id: this._nextId(), method: 'set_segment_rgb',
             params: [left, right], token: this._token});
+        return true;
     }
 
     _nextId() {
@@ -316,22 +352,23 @@ class LightBarToggle extends QuickMenuToggle {
             menuButtonAccessibleName: 'Open light bar menu',
         });
         this.menu.setHeader(ICON, 'Light Bar');
+        // QuickSettingsMenu keeps the menu in its overlay, not in this tile.
+        this.connect('destroy', () => this.menu.destroy());
 
         this._rearBright = addSlider(this.menu, 'Wall brightness',
             v => extension.setRearBrightness(toBright(v)));
 
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         this._deskSwitch = new PopupMenu.PopupSwitchMenuItem('Desk light', false);
-        this._deskSwitch.connect('toggled', (_item, on) =>
-            extension.command('set_power', [on ? 'on' : 'off', 'smooth', 300]));
+        // setToggleState() emits 'toggled' too; _refresh() only shows the lamp's state.
+        this._deskSyncing = false;
+        this._deskSwitch.connect('toggled', (_item, on) => {
+            if (!this._deskSyncing)
+                extension.command('set_power', [on ? 'on' : 'off', 'smooth', 300]);
+        });
         this.menu.addMenuItem(this._deskSwitch);
-        // Moving a desk slider switches the desk light on.
-        const deskOn = () => {
-            if (!this._deskSwitch.state) {
-                this._deskSwitch.setToggleState(true);
-                extension.command('set_power', ['on', 'smooth', 300]);
-            }
-        };
+        // Moving a desk slider switches the desk light on (through 'toggled').
+        const deskOn = () => this._deskSwitch.setToggleState(true);
         this._deskBright = addSlider(this.menu, 'Desk brightness', v => {
             deskOn();
             extension.command('set_bright', [toBright(v), 'smooth', 200]);
@@ -351,7 +388,9 @@ class LightBarToggle extends QuickMenuToggle {
         try {
             const [mainPower, bright, ct, bgBright] =
                 await tcpCall('get_prop', ['main_power', 'bright', 'ct', 'bg_bright']);
+            this._deskSyncing = true;
             this._deskSwitch.setToggleState(mainPower === 'on');
+            this._deskSyncing = false;
             this._deskBright.set(fromBright(Number(bright)));
             this._deskCt.set(fromCt(Number(ct)));
             this._rearBright.set(fromBright(extension.pendingRearBrightness ?? Number(bgBright)));
@@ -409,6 +448,12 @@ export default class WallLightExtension extends Extension {
                 return GLib.SOURCE_REMOVE;
             });
         });
+        // The lamp can also come back without a network change (plugged in).
+        this._recheckTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, RECHECK_S, () => {
+            if (!this._available)
+                this._checkLamp();
+            return GLib.SOURCE_CONTINUE;
+        });
         this._checkLamp();
     }
 
@@ -419,6 +464,8 @@ export default class WallLightExtension extends Extension {
             GLib.source_remove(this._networkTimer);
             this._networkTimer = 0;
         }
+        GLib.source_remove(this._recheckTimer);
+        this._recheckTimer = 0;
         this._stop(); // queues the rear light off; the queue finishes on its own
         this._indicator.quickSettingsItems.forEach(item => item.destroy());
         this._indicator.destroy();
@@ -436,19 +483,12 @@ export default class WallLightExtension extends Extension {
         }
         this._checking = true;
         let available = false;
-        const cancellable = new Gio.Cancellable();
-        const timeout = GLib.timeout_add(GLib.PRIORITY_DEFAULT, CHECK_TIMEOUT_MS, () => {
-            cancellable.cancel();
-            return GLib.SOURCE_REMOVE;
-        });
         try {
-            await tcpCall('get_prop', ['power'], cancellable);
+            await tcpCall('get_prop', ['power']);
             available = true;
         } catch (e) {
             debug(`check: ${e.message}`);
         } finally {
-            if (!cancellable.is_cancelled())
-                GLib.source_remove(timeout);
             this._checking = false;
         }
         if (this._recheck) {
@@ -517,7 +557,10 @@ export default class WallLightExtension extends Extension {
     }
 
     async _start(monitor) {
-        this._monitor = monitor; // also picks up geometry changes while running
+        // Also picks up geometry changes while running.
+        const {x, y, width, height} = monitor;
+        this._area = new Mtk.Rectangle({x, y, width, height: Math.floor(height / 2)});
+        this._dirty = true;
         if (this._running)
             return;
         this._running = true;
@@ -533,8 +576,13 @@ export default class WallLightExtension extends Extension {
             return;
 
         this._session = new Session();
+        this._means = null;
         this._smoothed = null;
         this._busy = false;
+        // A view is one monitor; the stage skips views with nothing to redraw.
+        this._paintedId = global.stage.connect('after-paint', (_stage, view) => {
+            this._dirty ||= view.layout.overlap(this._area);
+        });
         this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, Math.round(1000 / FPS), () => {
             this._tick();
             return GLib.SOURCE_CONTINUE;
@@ -550,6 +598,10 @@ export default class WallLightExtension extends Extension {
             GLib.source_remove(this._timer);
             this._timer = 0;
         }
+        if (this._paintedId) {
+            global.stage.disconnect(this._paintedId);
+            this._paintedId = 0;
+        }
         this._session?.close();
         this._session = null;
         this.command('bg_set_power', ['off', 'smooth', 500]);
@@ -561,13 +613,19 @@ export default class WallLightExtension extends Extension {
         const now = GLib.get_monotonic_time() / 1e6;
         if (!this._session.poll(now) || this._busy)
             return;
+        if (this._dirty) {
+            this._dirty = false;
+            this._capture(now); // sends when done
+        } else if (this._means) {
+            this._send(now); // the fade goes on after the screen stops
+        }
+    }
 
-        const {x, y, width, height} = this._monitor;
+    _capture(now) {
         let content;
         try {
-            content = global.stage.paint_to_content(
-                new Mtk.Rectangle({x, y, width, height: Math.floor(height / 2)}),
-                CAPTURE_WIDTH / width, null, Clutter.PaintFlag.NO_CURSORS);
+            content = global.stage.paint_to_content(this._area,
+                CAPTURE_WIDTH / this._area.width, null, Clutter.PaintFlag.NO_CURSORS);
         } catch (e) {
             debug(`paint: ${e.message}`);
             return;
@@ -575,13 +633,18 @@ export default class WallLightExtension extends Extension {
         if (!content)
             return;
 
+        // The texture is tiny and goes with the next GC; Clutter has no call
+        // to free it sooner. The PNG written to the stream is thrown away.
         this._busy = true;
         const session = this._session;
         Shell.Screenshot.composite_to_stream(content.get_texture(), 0, 0, -1, -1, 1,
             null, 0, 0, 1, Gio.MemoryOutputStream.new_resizable())
             .then(pixbuf => {
-                if (session === this._session && !this._hold)
-                    this._send(halves(pixbuf), now);
+                if (session !== this._session)
+                    return;
+                this._means = halves(pixbuf);
+                if (!this._hold)
+                    this._send(now);
             })
             .catch(e => debug(`capture: ${e.message}`))
             .finally(() => {
@@ -589,8 +652,9 @@ export default class WallLightExtension extends Extension {
             });
     }
 
-    _send(means, now) {
-        // Exponential fade towards the new averages.
+    _send(now) {
+        // Exponential fade towards the latest averages.
+        const means = this._means;
         const alpha = this._smoothed ? 1 - Math.exp(-(now - this._smoothedAt) / SMOOTHING_S) : 1;
         this._smoothed ??= means.map(() => ({rgb: [0, 0, 0], dark: true}));
         this._smoothedAt = now;
@@ -601,7 +665,8 @@ export default class WallLightExtension extends Extension {
             side.dark = luma < (side.dark ? WAKE : DARK);
             return side.dark ? 0 : lampColor(side.rgb);
         });
-        this._session.frame(colors[0], colors[1]);
+        if (!this._session.frame(colors[0], colors[1], now))
+            return;
         this._lastFrameMs = nowMs();
         debug(`frame ${colors.map(c => c.toString(16).padStart(6, '0')).join(' ')}`);
     }

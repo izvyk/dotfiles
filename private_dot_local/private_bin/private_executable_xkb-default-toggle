@@ -1,7 +1,10 @@
 #!/bin/sh
 # Toggle between my keyboard (izvyk layouts, remapping services: keyd makes
-# Caps Escape/Ctrl) and stock German. Bound to Super+Delete in GNOME. Each
-# service needs a NOPASSWD sudoers rule for "systemctl start|stop <name>.service".
+# Caps Escape/Ctrl) and stock German. Bound to Super+Delete in GNOME. Needs a
+# sudoers rule for exactly these commands, e.g. in /etc/sudoers.d/xkb-toggle:
+#   <user> ALL=(root) NOPASSWD: /usr/bin/systemctl start keyd.service, \
+#     /usr/bin/systemctl stop keyd.service, /usr/bin/systemctl start logid.service, \
+#     /usr/bin/systemctl stop logid.service
 
 schema=org.gnome.desktop.input-sources
 services="keyd logid"
@@ -21,7 +24,7 @@ esac
 # at once instead, and the notification says so.
 failed=
 for s in $services; do
-  sudo -n systemctl $action "$s.service" || failed="$failed $s"
+  sudo -n /usr/bin/systemctl "$action" "$s.service" || failed="$failed $s"
 done
 
 if [ -n "$failed" ]; then

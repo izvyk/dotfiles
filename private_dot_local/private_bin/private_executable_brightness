@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # brightness up|down [percent]. Brightness of the display under the pointer:
-# the panel through GNOME (or brillo), external monitors over DDC/CI.
+# the panel through GNOME, external monitors over DDC/CI. Needs GNOME 49+ and
+# the pointer-monitor extension, which tells where the pointer is.
 # Without a percent it is a mouse wheel tick: 2% on the panel, 1% on a monitor
 # (its ticks all count, see below). Ticks that come while a step
 # runs add up to the next one, so the speed follows the spin. With a percent
@@ -25,32 +26,37 @@ dir=${XDG_RUNTIME_DIR:?}
 exec 9>"$dir/brightness.lock"
 flock -n 9 || exit 0
 
-# Displays to adjust: the monitor under the pointer, from the pointer-monitor
-# GNOME extension (several connectors if mirrored). Without it (extension not
-# loaded) fall back to the lid: open -> panel, closed -> externals.
-connectors=($(busctl --user call org.gnome.Shell /org/gnome/Shell/Extensions/PointerMonitor \
-    org.gnome.Shell.Extensions.PointerMonitor GetConnectors 2>/dev/null | cut -d' ' -f3- | tr -d '"'))
-lid=open
-grep -iq "closed" /proc/acpi/button/lid/*/state 2>/dev/null && lid=closed
+# -- so that busctl doesn't take a negative delta for an option.
+pointer_monitor() {
+    busctl --user -- call org.gnome.Shell /org/gnome/Shell/Extensions/PointerMonitor \
+        org.gnome.Shell.Extensions.PointerMonitor "$@"
+}
+
+# Displays to adjust: the monitor under the pointer (several connectors if
+# mirrored), as `as 1 "DP-1"`.
+if ! reply=$(pointer_monitor GetConnectors 2>/dev/null); then
+    echo "${0##*/}: no answer from the pointer-monitor extension" >&2
+    rm -f "$dir/brightness.ticks"
+    exit 1
+fi
+read -r _ _ reply <<<"$reply"
+read -ra connectors <<<"${reply//\"/}"
 
 # External monitors are addressed by I2C bus, read from sysfs. That skips
 # ddcutil's display detection, and --skip-ddc-checks its per-call probing.
 # DP exposes its AUX bus as an i2c-N child; HDMI only has the ddc link.
-panel= buses=()
+panel='' buses=()
 for c in /sys/class/drm/card*-*; do
     conn=${c##*/}; conn=${conn#card*-}
+    [[ " ${connectors[*]} " == *" $conn "* ]] || continue
     [[ "$(cat "$c/status" 2>/dev/null)" == connected ]] || continue
-    if (( ${#connectors[@]} )); then
-        [[ " ${connectors[*]} " == *" $conn "* ]] || continue
-    elif [[ $lid == open ]]; then
-        [[ $conn == eDP-* ]] || continue
-    else
-        [[ $conn == eDP-* ]] && continue
-    fi
     if [[ $conn == eDP-* ]]; then panel=1; continue; fi
     aux=("$c"/i2c-*)
-    if [[ -e ${aux[0]} ]]; then bus=${aux[0]}; else bus="$(readlink -f "$c/ddc")"; fi
-    [[ -n $bus ]] && buses+=("${bus##*i2c-}")
+    if [[ -e ${aux[0]} ]]; then bus=${aux[0]}
+    elif [[ -e $c/ddc ]]; then bus=$(readlink -f "$c/ddc")
+    else continue
+    fi
+    buses+=("${bus##*i2c-}")
 done
 ddc() { ddcutil --bus "$1" --skip-ddc-checks "${@:2}"; }
 
@@ -79,58 +85,41 @@ monitor_step() { # bus, signed percent
     fi
 }
 
-# One step of the picked displays, in parallel: signed percent for the panel,
-# then for monitors.
+# One step of the picked displays: signed percent for the panel, then for
+# monitors (in parallel).
 gnome=
 step() {
     gnome=
     # The panel goes through GNOME (pointer-monitor's StepBrightness), like the
     # Quick Settings slider: the slider follows, GNOME shows its OSD and keeps
-    # the level over idle dimming and logins. -- so that busctl doesn't take a
-    # negative delta for an option.
-    if [[ -n $panel ]]; then
-        [[ $(busctl --user -- call org.gnome.Shell /org/gnome/Shell/Extensions/PointerMonitor \
-            org.gnome.Shell.Extensions.PointerMonitor StepBrightness d \
-            "$(awk "BEGIN {print $1 / 100}")" 2>/dev/null) == "b true" ]] && gnome=1
-        # Otherwise (GNOME before 49, extension not loaded) brillo, with a fade.
-        # Linear percent, not brillo's exponential -q: the driver's scale is
-        # already perceptual (/sys/class/backlight/*/scale is "non-linear"), and
-        # both together make the steps tiny near 0 and big in the middle.
-        if [[ -z $gnome ]]; then
-            if (( $1 > 0 )); then brillo -A "${1#+}" -u 80000 & else brillo -U "${1#-}" -u 80000 & fi
-        fi
-    fi
+    # the level over idle dimming and logins.
+    [[ -n $panel && $(pointer_monitor StepBrightness d \
+        "$(awk "BEGIN {print $1 / 100}")" 2>/dev/null) == "b true" ]] && gnome=1
     for bus in "${buses[@]}"; do
         monitor_step "$bus" "$2" &
     done
     wait
 
-    # GNOME showed its own OSD. Else the level in percent: the panel's, or the
-    # first external monitor's.
+    # GNOME showed its own OSD. Else the first external monitor's level.
     [[ -n $gnome ]] && return
-    local level= value max
-    if [[ -n $panel ]]; then
-        level=$(brillo)
-    elif (( ${#buses[@]} )); then
-        read -r value max 2>/dev/null < "$dir/brightness.ddc-${buses[0]}" &&
-            level=$(( value * 100 / max ))
-    fi
-    [[ -n $level ]] || return
-    # GNOME's OSD, from the pointer-monitor extension. Skipped without it.
-    busctl --user call org.gnome.Shell /org/gnome/Shell/Extensions/PointerMonitor \
-        org.gnome.Shell.Extensions.PointerMonitor ShowOsd sd display-brightness-symbolic \
-        "$(awk "BEGIN {print $level / 100}")" 2>/dev/null
+    local value max
+    (( ${#buses[@]} )) && read -r value max 2>/dev/null <"$dir/brightness.ddc-${buses[0]}" ||
+        return
+    pointer_monitor ShowOsd sd display-brightness-symbolic \
+        "$(awk "BEGIN {print $value / $max}")" 2>/dev/null
 }
 
 if [[ -n $2 ]]; then
     step "$tick$percent" "$tick$monitor_percent"
     # GNOME applies its step at once: hold the lock a moment, so a held key
-    # keeps about 10 steps a second (brillo's fade and DDC take about as long).
+    # keeps about 10 steps a second (a DDC step takes about as long).
     [[ -n $gnome ]] && sleep 0.08
     exit 0
 fi
 
-while [[ -s $dir/brightness.ticks ]]; do
+# As in volume: when no tick is left, let go and look once more.
+while [[ -s $dir/brightness.ticks ]] ||
+    { flock -u 9; [[ -s $dir/brightness.ticks ]] && flock -n 9; }; do
     # Moved away before reading: a tick written meanwhile starts a new file.
     mv "$dir/brightness.ticks" "$dir/brightness.work" || break
     ticks=$(<"$dir/brightness.work")

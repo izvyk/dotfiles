@@ -41,7 +41,10 @@ const HELD = Clutter.ModifierType.SHIFT_MASK | Clutter.ModifierType.CONTROL_MASK
     Clutter.ModifierType.MOD1_MASK | Clutter.ModifierType.MOD4_MASK |
     Clutter.ModifierType.SUPER_MASK | Clutter.ModifierType.HYPER_MASK |
     Clutter.ModifierType.META_MASK | Clutter.ModifierType.MOD5_MASK; // MOD5: AltGr
-const {PASSWORD, PIN, TERMINAL} = Clutter.InputContentPurpose;
+const {PASSWORD, TERMINAL} = Clutter.InputContentPurpose;
+// Fields that hide their text or call it sensitive count as password fields.
+const SECRET_HINTS = Clutter.InputContentHintFlags.HIDDEN_TEXT |
+    Clutter.InputContentHintFlags.SENSITIVE_DATA;
 // Apps whose field text in mutter goes stale or isn't really the text:
 // Zed sends it only on input-method events, and Ghostty is a terminal
 // that doesn't declare the terminal purpose. Deleting by those
@@ -55,7 +58,7 @@ const STALE_TEXT_APPS = new Set([
 export default class LayoutRetypeExtension extends Extension {
     enable() {
         this._tables = new Map();
-        this._timeouts = new Set();
+        this._timeouts = new Map(); // GLib source id -> its _sleep's reject
         this._busy = false;
         // GNOME 51 dropped Clutter.get_default_backend(); stage.context is
         // what the shell itself uses. The fallback keeps Ubuntu's GNOME 46.
@@ -88,11 +91,15 @@ export default class LayoutRetypeExtension extends Extension {
             Main.wm.allowKeybinding(Meta.external_binding_name_for_action(action),
                 Shell.ActionMode.NONE);
         }
-        for (const id of this._timeouts)
+        // A retype still running stops at its next await.
+        for (const [id, reject] of this._timeouts) {
             GLib.source_remove(id);
+            reject(new Error('Disabled'));
+        }
         this._actions = null;
         this._timeouts = null;
         this._tables = null;
+        this._keyboard.run_dispose();
         this._keyboard = null;
         this._accelId = null;
     }
@@ -105,7 +112,8 @@ export default class LayoutRetypeExtension extends Extension {
             await this._run(line);
         } catch (e) {
             console.error(`layout-retype: ${e.message}`);
-            Main.notify('Layout retype', e.message);
+            if (this._timeouts) // not disabled meanwhile
+                Main.notify('Layout retype', e.message);
         } finally {
             this._busy = false;
         }
@@ -140,7 +148,7 @@ export default class LayoutRetypeExtension extends Extension {
             target = await this._replaceInField(im, line, tables, current);
         // A password field is converted only from its own text. Typing the
         // selection there would put in whatever was selected last, unseen.
-        const secret = im.contentPurpose === PASSWORD || im.contentPurpose === PIN;
+        const secret = im.contentPurpose === PASSWORD || (im.contentHints & SECRET_HINTS) !== 0;
         if (target === undefined && secret) {
             console.log(`layout-retype: ${appId ?? 'unknown app'} gives no password field text`);
             return;
@@ -327,25 +335,33 @@ export default class LayoutRetypeExtension extends Extension {
     async _activate(source) {
         if (getInputSourceManager().currentSource === source)
             return;
+        // First, so that once disabled it throws before anything is connected.
+        const timeout = this._sleep(500);
         const backend = global.backend;
         let ids = [];
         const switched = new Promise(resolve => {
             ids = ['keymap-layout-group-changed', 'keymap-changed']
                 .map(signal => backend.connect(signal, resolve));
         });
-        source.activate(true);
-        await Promise.race([switched, this._sleep(500)]);
-        ids.forEach(id => backend.disconnect(id));
+        try {
+            source.activate(true);
+            await Promise.race([switched, timeout]);
+        } finally {
+            ids.forEach(id => backend.disconnect(id));
+        }
     }
 
+    // Throws once disabled; a pending one is rejected by disable().
     _sleep(ms) {
-        return new Promise(resolve => {
+        if (!this._timeouts)
+            throw new Error('Disabled');
+        return new Promise((resolve, reject) => {
             const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
                 this._timeouts?.delete(id);
                 resolve();
                 return GLib.SOURCE_REMOVE;
             });
-            this._timeouts.add(id);
+            this._timeouts.set(id, reject);
         });
     }
 }

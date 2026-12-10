@@ -13,18 +13,7 @@ xkb_symbols "izvyk" {
     key <AC01>	{[           a,           A,       adiaeresis,      Adiaeresis  ]}; // a A ä Ä
     key <AC02>	{[           s,           S,            U00DF,           U1E9E  ]}; // s S ß ẞ
 
-    include "custom(per_mille_on_5)"
-    include "custom(bullet_point_on_8)"
-    include "custom(check_mark_on_v)"
-    include "custom(cross_mark_on_x)"
-    include "custom(almost_equal_on_equal)"
-    include "custom(guillemets)"
-    include "custom(arrows)"
-    include "level2(lsgt_switch)" // The key next to left Shift is another Shift
-
-    include "eurosign(e)"
-
-    include "level3(ralt_switch)"
+    include "custom(izvyk)"
 };
 
 // ┌─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┲━━━━━━━━━┓

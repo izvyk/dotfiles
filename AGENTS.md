@@ -11,8 +11,7 @@ Shared by two machines. KISS.
 - Colours come only from `.chezmoidata/theme.toml`; app configs are templates that
   read it, never hex literals. Switching theme = editing that one file.
 - Gate machine-only files in `.chezmoiignore`, don't template empty files.
-- Delete dead config outright. `.archive/` keeps the few retired files that were
-  never committed; chezmoi doesn't deploy it.
+- Delete dead config outright.
 - No one-off cleanup in the repo: no `.chezmoiremove`, no run_once migration
   scripts. Delete stale targets by hand on each machine.
 - `private_` prefixes for strict permissions.

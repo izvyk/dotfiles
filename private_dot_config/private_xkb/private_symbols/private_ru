@@ -7,18 +7,7 @@ xkb_symbols "izvyk" {
     key <AE03>	{[           3,  numerosign,       numbersign,         section  ]}; // 3 № # §
     key <AE11>	{[       minus,  underscore,           emdash                   ]}; // - _ —
 
-    include "custom(per_mille_on_5)"
-    include "custom(bullet_point_on_8)"
-    include "custom(check_mark_on_v)"
-    include "custom(cross_mark_on_x)"
-    include "custom(almost_equal_on_equal)"
-    include "custom(guillemets)"
-    include "custom(arrows)"
-    include "level2(lsgt_switch)" // The key next to left Shift is another Shift
-
-    include "eurosign(e)"
-
-    include "level3(ralt_switch)"
+    include "custom(izvyk)"
 };
 
 // ┌─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┬─────┲━━━━━━━━━┓
