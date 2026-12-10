@@ -1,3 +1,49 @@
+{{- /*
+  What Claude may not read. Each entry becomes a Read() deny rule, and Claude
+  Code turns those into read denies for the Bash sandbox too ("dir/**" denies
+  the whole dir there), so one list covers the file tools and commands.
+*/ -}}
+{{- $secrets := list
+  "**/.env"
+  "~/.ssh/**"
+  "~/.gnupg/**"
+  "~/.local/share/keyrings/**"
+  "~/.pki/nssdb/**"
+  "~/.config/chezmoi/key.txt"
+  "~/.config/aichat/.env"
+  "~/.claude/.credentials.json"
+  "~/Documents/Passwords.kdbx"
+  "//mnt/masterdata/Docs/.KeePass/**"
+  "~/snap/keepersecurity/**"
+  "~/.local/share/fish/fish_history"
+  "~/.atuin/**"
+  "~/.bash_history"
+  "~/.kube/**"
+  "~/.metalctl/**"
+  "~/.metal-stack/**"
+  "~/.metal-stack.old/**"
+  "~/.metal-stack-cloud/**"
+  "~/.android/adbkey"
+  "~/.config/gsconnect/private.pem"
+  "~/.config/syncthing/**"
+  "~/.config/syncthing.old/**"
+  "~/.local/state/syncthing/**"
+  "~/.config/yamusic-tui/config.yaml"
+  "~/.config/evolution/**"
+  "~/.local/share/evolution/**"
+  "~/.local/share/TelegramDesktop/**"
+  "~/.local/share/zed/threads/**"
+  "~/.local/share/zed/conversations/**"
+  "~/.mozilla/**"
+  "~/snap/firefox/common/.mozilla/**"
+  "~/.config/google-chrome/**"
+  "~/.config/chromium/**"
+  "~/.config/BraveSoftware/**"
+  "~/.config/microsoft-edge-beta/**"
+  "~/.config/microsoft-edge-dev/**"
+  "~/.config/net.imput.helium/**"
+  "~/.gemini/antigravity-browser-profile/**"
+-}}
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "theme": "custom:dotfiles",
@@ -34,40 +80,10 @@
     "deny": [
       "Bash(git *--upload-pack*)",
       "Bash(git *--receive-pack*)",
-      "Bash(git *--exec*)",
-      "Read(**/.env)",
-      "Read(~/.config/chezmoi/key.txt)",
-      "Read(~/.config/aichat/.env)",
-      "Read(~/.claude/.credentials.json)",
-      "Read(~/.ssh/oldkeys/**)",
-      "Read(~/.gnupg/**)",
-      "Read(~/.local/share/keyrings/**)",
-      "Read(~/.pki/nssdb/**)",
-      "Read(~/Documents/Passwords.kdbx)",
-      "Read(//mnt/masterdata/Docs/.KeePass/**)",
-      "Read(~/.local/share/fish/fish_history)",
-      "Read(~/.atuin/**)",
-      "Read(~/.bash_history)",
-      "Read(~/.kube/**)",
-      "Read(~/.metalctl/**)",
-      "Read(~/.metal-stack/**)",
-      "Read(~/.metal-stack.old/**)",
-      "Read(~/.metal-stack-cloud/**)",
-      "Read(~/.android/adbkey)",
-      "Read(~/.config/gsconnect/private.pem)",
-      "Read(~/.config/yamusic-tui/config.yaml)",
-      "Read(~/.config/evolution/**)",
-      "Read(~/.local/share/evolution/**)",
-      "Read(~/.mozilla/**)",
-      "Read(~/snap/firefox/common/.mozilla/**)",
-      "Read(~/.config/google-chrome/**)",
-      "Read(~/.config/chromium/**)",
-      "Read(~/.config/BraveSoftware/**)",
-      "Read(~/.config/microsoft-edge-beta/**)",
-      "Read(~/.config/microsoft-edge-dev/**)",
-      "Read(~/.config/net.imput.helium/**)",
-      "Read(~/.gemini/antigravity-browser-profile/**)",
-      "Read(~/snap/keepersecurity/**)"
+      "Bash(git *--exec*)"
+      {{- range $secrets }},
+      "Read({{ . }})"
+      {{- end }}
     ]
   },
   "sandbox": {
@@ -110,42 +126,12 @@
       ]
     },
     "credentials": {
+      {{- /*
+        Sandbox only: a Read() rule here would also stop the Read tool, and
+        Claude's own memory files live under ~/.claude/projects.
+      */}}
       "files": [
-        { "path": "~/.config/chezmoi/key.txt", "mode": "deny" },
-        { "path": "~/.config/aichat/.env", "mode": "deny" },
-        { "path": "~/.claude/.credentials.json", "mode": "deny" },
-        { "path": "~/.claude/projects", "mode": "deny" },
-        { "path": "~/.ssh", "mode": "deny" },
-        { "path": "~/.gnupg", "mode": "deny" },
-        { "path": "~/.local/share/keyrings", "mode": "deny" },
-        { "path": "~/.pki/nssdb", "mode": "deny" },
-        { "path": "~/Documents/Passwords.kdbx", "mode": "deny" },
-        { "path": "/mnt/masterdata/Docs/.KeePass", "mode": "deny" },
-        { "path": "~/.local/share/fish/fish_history", "mode": "deny" },
-        { "path": "~/.atuin", "mode": "deny" },
-        { "path": "~/.bash_history", "mode": "deny" },
-        { "path": "~/.kube", "mode": "deny" },
-        { "path": "~/.metalctl", "mode": "deny" },
-        { "path": "~/.metal-stack", "mode": "deny" },
-        { "path": "~/.metal-stack.old", "mode": "deny" },
-        { "path": "~/.metal-stack-cloud", "mode": "deny" },
-        { "path": "~/.android/adbkey", "mode": "deny" },
-        { "path": "~/.config/gsconnect/private.pem", "mode": "deny" },
-        { "path": "~/.config/yamusic-tui/config.yaml", "mode": "deny" },
-        { "path": "~/.config/evolution", "mode": "deny" },
-        { "path": "~/.local/share/evolution", "mode": "deny" },
-        { "path": "~/.local/share/zed/threads", "mode": "deny" },
-        { "path": "~/.local/share/zed/conversations", "mode": "deny" },
-        { "path": "~/.mozilla", "mode": "deny" },
-        { "path": "~/snap/firefox/common/.mozilla", "mode": "deny" },
-        { "path": "~/.config/google-chrome", "mode": "deny" },
-        { "path": "~/.config/chromium", "mode": "deny" },
-        { "path": "~/.config/BraveSoftware", "mode": "deny" },
-        { "path": "~/.config/microsoft-edge-beta", "mode": "deny" },
-        { "path": "~/.config/microsoft-edge-dev", "mode": "deny" },
-        { "path": "~/.config/net.imput.helium", "mode": "deny" },
-        { "path": "~/.gemini/antigravity-browser-profile", "mode": "deny" },
-        { "path": "~/snap/keepersecurity", "mode": "deny" }
+        { "path": "~/.claude/projects", "mode": "deny" }
       ],
       "envVars": [
         { "name": "ANTHROPIC_API_KEY", "mode": "deny" },
