@@ -2,13 +2,14 @@
 # settings worth having from tmux-sensible, tmux-yank and the gruvbox theme are
 # inline, so nothing is cloned from GitHub at startup.
 
-# Terminal: truecolor in ghostty (and xterm-256color, which ghostty sets over
-# ssh); clipboard is on by default for xterm*. Copying in copy mode
-# or with the mouse goes to the system clipboard via OSC 52, over ssh as well.
+# Terminal: truecolor for xterm-256color too, which ghostty sets over ssh
+# (xterm-ghostty's terminfo says so itself); clipboard is on by default for
+# xterm*. Copying in copy mode or with the mouse goes to the system clipboard
+# via OSC 52, over ssh as well.
 # Programs inside tmux can't set the clipboard or pass escape sequences through
 # to the terminal (set-clipboard external, allow-passthrough off: the defaults).
 set -g default-terminal "tmux-256color"
-set -as terminal-features ",xterm-ghostty:RGB,xterm-256color:RGB"
+set -as terminal-features ",xterm-256color:RGB"
 # No extended-keys: with them Ghostty sends Ctrl+Ц as "Ctrl+ц" instead of ^W,
 # so Ctrl shortcuts break on the Russian layout. Shift+Enter still works: Ghostty
 # sends it as Alt+Enter (see its config).
@@ -55,8 +56,10 @@ bind -T copy-mode-vi y send -X copy-selection-and-cancel
 bind -T copy-mode-vi Escape if -F "#{selection_present}" { send -X clear-selection } { send -X cancel }
 
 # Russian layout: each Cyrillic key replays the Latin key in its place (US
-# layout) through the same table, so the bindings above and tmux's own work
-# on either layout. Only after the prefix and in copy mode: typing elsewhere is
+# layout) through the same table, so bindings on letter keys, tmux's own
+# included, work on either layout (so do [ ] ; ' , . ` there: Cyrillic letters
+# on RU). Other symbols sit elsewhere on RU (/ ? $ & ...): those bindings need
+# the US layout. Only after the prefix and in copy mode: typing elsewhere is
 # untouched.
 {{- $ru := dict
   "q" "й" "w" "ц" "e" "у" "r" "к" "t" "е" "y" "н" "u" "г" "i" "ш" "o" "щ" "p" "з" "[" "х" "]" "ъ"
@@ -95,12 +98,13 @@ setw -g window-status-current-format "#[bg={{ .bg2 }},fg={{ .accent }},bold] #I:
 set -g pane-border-style "fg={{ .bg2 }}"
 set -g pane-active-border-style "fg={{ .accent }}"
 set -g message-style "bg={{ .accent }},fg={{ .bg }}"
-set -g mode-style "bg={{ .bg2 }},fg={{ .fg }}"
+set -g mode-style "bg={{ .bg3 }},fg={{ .fg }}"
 {{- end }}
 
 # Right-click in a pane copies or pastes, like Ghostty's right-click-action
 # outside tmux: copies the copy-mode selection if there is one, else pastes the
-# clipboard (bracketed, so a shell doesn't run pasted lines). Programs that use
+# clipboard (bracketed, so a shell doesn't run pasted lines; without ESC, so a
+# pasted ESC[201~ can't end the bracket early). Programs that use
 # the mouse (vim, htop) still get the click. The pane menu is on Alt+right-click
 # (tmux's own binding); the status bar keeps its right-click menus.
 bind -n MouseDown3Pane {
@@ -108,7 +112,7 @@ bind -n MouseDown3Pane {
     if -F -t= "#{selection_present}" { send -X -t= copy-selection-and-cancel } {
       select-pane -t=
       if -F -t= "#{pane_in_mode}" { send -X -t= cancel }
-      run -b -t= 'wl-paste -n -t text | tmux load-buffer -b clipboard - && tmux paste-buffer -p -d -b clipboard -t "#{pane_id}"'
+      run -b -t= 'wl-paste -n -t text | tr -d "\033" | tmux load-buffer -b clipboard - && tmux paste-buffer -p -d -b clipboard -t "#{pane_id}"'
     }
   }
 }
