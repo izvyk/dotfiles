@@ -28,8 +28,7 @@ local user_opts = {
     iamaprogrammer = false,     -- use native mpv values and disable OSC
                                 -- internal track list management (and some
                                 -- functions that depend on it)
-    -- font = 'mpv-osd-symbols',    -- default osc font
-    font = 'Sans',
+    font = 'mpv-osd-symbols',    -- default osc font
     seekrange = true,            -- show seekrange overlay
     seekrangealpha = 128,          -- transparency of seekranges
     seekbarkeyframes = true,    -- use keyframes when dragging the seekbar
@@ -39,9 +38,9 @@ local user_opts = {
     timetotal = true,              -- display total time instead of remaining time?
     timems = false,             -- display timecodes with milliseconds
     visibility = 'auto',        -- only used at init to set visibility_mode(...)
-    windowcontrols = 'no',    -- whether to show window controls
-    volumecontrol = true,       -- whether to show mute button and volume slider
-    processvolume = true,		-- volume slider show processed volume
+    windowcontrols = 'auto',    -- whether to show window controls
+    volumecontrol = true,       -- whether to show mute button and volumne slider
+    processvolume = true,		-- volue slider show processd volume
     language = 'eng',            -- eng=English, chs=Chinese
 }
 
@@ -2161,6 +2160,10 @@ end
 -- mode can be auto/always/never/cycle
 -- the modes only affect internal variables and not stored on its own.
 function visibility_mode(mode, no_osd)
+    -- Local change: upstream lists 'cycle' above but doesn't handle it
+    if mode == 'cycle' then
+        mode = ({auto = 'always', always = 'never', never = 'auto'})[user_opts.visibility]
+    end
     if mode == 'auto' then
         always_on(false)
         enable_osc(true)

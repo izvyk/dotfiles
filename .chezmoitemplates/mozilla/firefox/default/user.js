@@ -22,22 +22,20 @@ user_pref("browser.startup.page", 3);                  // restore last session
 user_pref("browser.tabs.warnOnClose", true);           // confirm closing a window with several tabs
 user_pref("browser.tabs.inTitlebar", 1);               // tabs in the titlebar, no system titlebar
 user_pref("browser.toolbars.bookmarks.visibility", "never");
-user_pref("sidebar.visibility", "hide-on-close");
 // Sidebar holds only the AI chatbot (Ctrl+Alt+X), with Claude as provider.
 user_pref("sidebar.main.tools", "aichat");
 user_pref("browser.ml.chat.provider", "https://claude.ai/new");
 user_pref("findbar.highlightAll", true);
-user_pref("accessibility.typeaheadfind.flashBar", 0);  // don't flash the find bar
 user_pref("full-screen-api.warning.timeout", 0);       // no "site is now fullscreen" notice
 user_pref("mousewheel.with_alt.action", 5);            // Alt+wheel zooms
 user_pref("ui.key.menuAccessKeyFocuses", false);       // a lone Alt doesn't focus the menu bar
+user_pref("browser.shell.checkDefaultBrowser", false); // don't ask to become the default browser
 user_pref("devtools.toolbox.host", "right");
 
 // --- Language and fonts -------------------------------------------------------
 
 user_pref("intl.locale.requested", "en-US,ru,de");     // UI language order; langpacks come from the NixOS policy
 user_pref("intl.regional_prefs.use_os_locales", true); // dates and numbers in the OS format
-user_pref("font.language.group", "x-cyrillic");
 user_pref("font.default.x-western", "sans-serif");
 user_pref("font.default.x-cyrillic", "sans-serif");
 // "Apple Emoji" is the renamed Apple Color Emoji from nixos-config
@@ -71,10 +69,6 @@ user_pref("dom.security.https_only_mode", true);
 
 // No Mozilla studies, no add-on or feature recommendations.
 user_pref("app.shield.optoutstudies.enabled", false);
-// Keep rollouts (the default): Mozilla can switch off a broken or vulnerable
-// feature remotely before the fixed version reaches nixpkgs. Explicit, so a
-// false from an earlier user.js doesn't stick in prefs.js.
-user_pref("nimbus.rollouts.enabled", true);
 user_pref("browser.discovery.enabled", false);
 user_pref("browser.newtabpage.activity-stream.asrouter.userprefs.cfr.addons", false);
 user_pref("browser.newtabpage.activity-stream.asrouter.userprefs.cfr.features", false);
@@ -90,8 +84,4 @@ user_pref("browser.vpn_promo.enabled", false);             // Mozilla VPN ads
 // --- New tab page ----------------------------------------------------------------
 
 user_pref("browser.newtabpage.activity-stream.feeds.topsites", false);
-user_pref("browser.newtabpage.activity-stream.showSponsoredTopSites", false);
-// No "Recent activity" section (the default; explicit so an earlier true
-// doesn't stick in prefs.js)
-user_pref("browser.newtabpage.activity-stream.feeds.section.highlights", false);
-user_pref("browser.bookmarks.showMobileBookmarks", false);
+user_pref("browser.newtabpage.activity-stream.showSponsored", false);  // no sponsored stories
