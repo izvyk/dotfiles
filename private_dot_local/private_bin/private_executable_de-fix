@@ -1,6 +1,6 @@
 #!/bin/sh
 # Correct the German text in the clipboard in place: copy, run this (Super+G
-# on buratino), paste.
+# in GNOME), paste.
 
 text=$(wl-paste --type text --no-newline 2>/dev/null)
 [ -n "$text" ] || exit 0

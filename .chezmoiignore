@@ -34,7 +34,4 @@ snap/
 # Work laptop: its history and agent sessions stay off tortila.
 .atuin/
 .config/fish/conf.d/atuin.fish
-{{ else }}
-# Only malvina has to be handed over with a stock German keyboard.
-.local/bin/xkb-default-toggle
 {{ end }}

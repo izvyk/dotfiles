@@ -29,4 +29,6 @@ After `upd`, `chezmoi apply`, new shells and a re-login:
 
 ## Ghostty start-up and GPU
 
-Ghostty looks bad on start: an empty GNOME blur rectangle first, then the window. Also `custom-shader` (cursor_smear) makes it redraw at 120 Hz in 4K all the time, and `background-blur` is likely active on GNOME 51 (Mutter has ext_background_effect_manager_v1). Options: drop shader and/or blur, set opacity to 1, or go back to foot. Undecided.
+Ghostty looks bad on start: an empty GNOME blur rectangle first, then the window. `background-blur` is likely active on GNOME 51 (Mutter has ext_background_effect_manager_v1); unmeasured on buratino. Options: drop blur, set opacity to 1, or go back to foot. Undecided.
+
+The `custom-shader` (cursor_smear) is gone: it redrew every frame, and on malvina (two 4K screens) kept the iGPU at 1500 MHz with 2% idle. Without it ~60-70% idle; translucency and blur cost nothing measurable there (GNOME 46).

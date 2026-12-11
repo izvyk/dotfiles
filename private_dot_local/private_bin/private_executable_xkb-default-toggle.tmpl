@@ -1,19 +1,37 @@
 #!/bin/sh
 # Toggle between my keyboard (izvyk layouts, remapping services: keyd makes
-# Caps Escape/Ctrl) and stock German. Bound to Super+Delete in GNOME. Needs a
-# sudoers rule for exactly these commands, e.g. in /etc/sudoers.d/xkb-toggle:
+# Caps Escape/Ctrl, logid the mouse buttons) and a stock one for someone else.
+# Bound to Super+Delete in GNOME.
+#
+# Starting and stopping the services needs root without a password prompt:
+# - NixOS: doas rules in nixos-config (hosts/buratino/input.nix).
+# - Elsewhere a sudoers rule for exactly these commands, e.g. in
+#   /etc/sudoers.d/xkb-toggle:
 #   <user> ALL=(root) NOPASSWD: /usr/bin/systemctl start keyd.service, \
 #     /usr/bin/systemctl stop keyd.service, /usr/bin/systemctl start logid.service, \
 #     /usr/bin/systemctl stop logid.service
+
+{{ if eq .chezmoi.hostname "malvina" -}}
+# malvina gets handed over with its stock German keyboard.
+stock=de stock_name=German
+{{- else -}}
+stock=us stock_name=US
+{{- end }}
+
+if [ -e /etc/NIXOS ]; then
+  as_root="doas -n" systemctl=/run/current-system/sw/bin/systemctl
+else
+  as_root="sudo -n" systemctl=/usr/bin/systemctl
+fi
 
 schema=org.gnome.desktop.input-sources
 services="keyd logid"
 
 case $(gsettings get $schema sources) in
   *izvyk*)
-    gsettings set $schema sources "[('xkb', 'de')]"
+    gsettings set $schema sources "[('xkb', '$stock')]"
     gsettings reset $schema xkb-options
-    action=stop title="Keyboard: default" body="German; $services off" ;;
+    action=stop title="Keyboard: default" body="$stock_name; $services off" ;;
   *)
     gsettings set $schema sources "[('xkb', 'us+izvyk'), ('xkb', 'ru+izvyk')]"
     gsettings set $schema xkb-options "['fkeys:basic_13-24']"
@@ -24,12 +42,12 @@ esac
 # at once instead, and the notification says so.
 failed=
 for s in $services; do
-  sudo -n /usr/bin/systemctl "$action" "$s.service" || failed="$failed $s"
+  $as_root $systemctl "$action" "$s.service" || failed="$failed $s"
 done
 
 if [ -n "$failed" ]; then
   notify-send -e -u critical -i input-keyboard-symbolic "$title" \
-    "$body, but could not $action:$failed (sudoers rule missing?)"
+    "$body, but could not $action:$failed (sudoers/doas rule missing?)"
 else
   notify-send -e -i input-keyboard-symbolic "$title" "$body"
 fi
