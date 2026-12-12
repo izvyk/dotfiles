@@ -1,0 +1,4 @@
+# Prefix+S picks it: a tab in the chezmoi source.
+layout splits
+cd ~/.local/share/chezmoi
+launch

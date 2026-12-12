@@ -1,23 +1,35 @@
-# buratino's terminal since 2026-12-12, set up like Ghostty was
-# (private_ghostty/private_config.tmpl, still malvina's); why kitty: TODO.md.
-# All options: `kitty +runpy 'from kitty.options.types import defaults;
-# print(defaults)'`, or the commented kitty.conf on kitty's site.
+# buratino's terminal since 2026-12-12 (why kitty: TODO.md); malvina keeps
+# Ghostty. kitty replaces tmux locally: tabs, splits and sessions on a tmux
+# prefix (Ctrl+B). tmux stays for servers and for what must outlive kitty.
 # A windowless kitty runs from login (nixos-config home-manager.nix), and
 # Super+Return opens its windows with --single-instance --start-as=maximized:
-# ~65 ms per window instead of ~340 ms for a new process.
+# ~65 ms per window, but one process, so a crash takes every window with it.
+# All options with docs: the commented kitty.conf on kitty's site.
+# Prefix+? (command palette) lists every binding below.
 
-# Ligatures are on by default. Emoji come from fontconfig (Apple Emoji).
 font_family Monospace
 font_size 14
+# Ligatures are on by default. Emoji come from fontconfig (Apple Emoji).
+
+{{- with .theme }}
 
 # Colours from the shared theme (.chezmoidata/theme.toml)
-{{- with .theme }}
 background {{ .ui.bg }}
 foreground {{ .ui.fg }}
 cursor {{ .ui.fg }}
 cursor_text_color {{ .ui.bg }}
 selection_background {{ .ui.bg3 }}
 selection_foreground {{ .ui.fg }}
+url_color {{ .ansi.bright_blue }}
+active_border_color {{ .ui.accent }}
+inactive_border_color {{ .ui.bg2 }}
+bell_border_color {{ .ansi.bright_red }}
+tab_bar_background {{ .ui.bg }}
+active_tab_background {{ .ui.bg2 }}
+active_tab_foreground {{ .ui.accent }}
+inactive_tab_background {{ .ui.bg }}
+inactive_tab_foreground {{ .ui.fg_dim }}
+mark1_background {{ .ui.mark }}
 color0 {{ .ansi.black }}
 color1 {{ .ansi.red }}
 color2 {{ .ansi.green }}
@@ -36,49 +48,168 @@ color14 {{ .ansi.bright_cyan }}
 color15 {{ .ansi.bright_white }}
 {{- end }}
 
-# No titlebar: just the terminal. Super+drag moves the window.
+# Window: no titlebar (Super+drag moves it). Opaque on purpose: translucent,
+# gnome-shell recomposites the whole window on every frame (measured
+# 2026-12-12, TODO.md).
 hide_window_decorations yes
-# Opaque (the default), on purpose: translucent, gnome-shell recomposites the
-# whole window on every frame (measured 2026-12-12, see Ghostty's config).
 background_opacity 1.0
 
+# Cursor: a beam that doesn't blink, with a trail on jumps of 2+ cells. The
+# trail is drawn only while it moves (a few frames per jump), unlike Ghostty's
+# cursor_smear shader, which redrew every frame and kept the GPU at full clock.
 cursor_shape beam
 cursor_blink_interval 0
-# cursor_trail stays 0: an animated cursor redraws every frame (Ghostty's
-# cursor_smear shader kept the GPU at full clock).
+cursor_trail 3
+cursor_trail_decay 0.1 0.3
 
-# Hide the pointer as soon as you type.
+# Scrollback: 20k lines per window (tmux had 50k, but kitty holds more per
+# line). Ctrl+Shift+H shows it in nvim with colours, q quits; no swap
+# file, so the scrollback never lands on disk.
+scrollback_lines 20000
+scrollback_pager nvim --cmd 'set eventignore=FileType noswapfile' +'nnoremap q ZQ' +'call nvim_open_term(0, {})' +'set nomodified nolist' +'$' -
+
+# Mouse: selecting copies to the clipboard (as foot did with the primary
+# selection; middle-click still pastes that). Right-click pastes the clipboard.
+# Links open on Ctrl+click only; a plain click at the prompt moves the cursor
+# there. The pointer hides as soon as you type.
+copy_on_select clipboard
+strip_trailing_spaces smart
 mouse_hide_wait -1
-# 3 lines per wheel notch. Touchpad: untuned, kitty's default.
+mouse_map left click ungrabbed mouse_handle_click selection prompt
+mouse_map ctrl+left click ungrabbed mouse_handle_click link
+mouse_map right press ungrabbed paste_from_clipboard
+# Wheel: 3 lines per notch. Touchpad: kitty's pixel scrolling with momentum.
 wheel_scroll_multiplier 3.0
-# Right-click copies the selection, or pastes when there is none, like
-# Ghostty's right-click-action = copy-or-paste.
-mouse_map right press ungrabbed kitten copy_or_paste.py
 
 enable_audio_bell no
-# Shell integration without its cursor shape (the beam stays), and without
-# touching rc files (fish gets it injected anyway).
-shell_integration no-rc no-cursor
 
-# Shortcuts: only these, as in Ghostty. None for tabs and splits: tmux does
-# those. --allow-fallback=shifted,ascii (kitty's own default for its maps)
-# matches the physical key too, so they work on the Russian layout.
+# Shell integration (fish gets it injected, no rc changes): jump between
+# prompts, the last command's output in the pager, new windows in the current
+# directory, a confirmation before closing a window with a program running.
+# Its cursor shapes are off: the beam stays.
+shell_integration no-rc no-cursor
+# A notification when a command of 10 s or more ends while kitty is unfocused.
+notify_on_cmd_finish unfocused 10
+
+# Tabs and splits: the tab bar is tmux's status line, always shown, at the
+# bottom: the session on the first tab, " 1:title ", the active tab marked,
+# "(zoom)" on a zoomed tab, PREFIX while Ctrl+B waits for its key. Only the
+# current session's tabs are shown.
+tab_bar_edge bottom
+tab_bar_min_tabs 1
+tab_bar_style separator
+tab_separator ""
+tab_bar_filter session:~ or session:^$
+tab_title_template "{(' ' + session_name + ' ') if session_name and index == 1 else ''} {index}:{title} "
+active_tab_title_template "{(' ' + session_name + ' ') if session_name and index == 1 else ''}{' PREFIX ' if keyboard_mode == 'prefix' else ''} {index}:{title}{' (zoom)' if layout_name == 'stack' and num_windows > 1 else ''} "
+active_tab_font_style bold
+inactive_tab_font_style normal
+# splits: tmux-like splits, the default; stack: zoom (Prefix+Z). Prefix+Space
+# cycles through tall/fat/grid as well.
+enabled_layouts splits,stack,tall,fat,grid
+window_border_width 1px
+
+# Shortcuts: only these. --allow-fallback=shifted,ascii (as kitty's own
+# defaults) matches the physical key too, so they work on the Russian layout.
 clear_all_shortcuts yes
-map --allow-fallback=shifted,ascii ctrl+shift+c copy_to_clipboard
-map --allow-fallback=shifted,ascii ctrl+shift+v paste_from_clipboard
-map --allow-fallback=shifted,ascii ctrl+shift+f search_scrollback
-map --allow-fallback=shifted,ascii ctrl+shift+n launch --type=os-window --os-window-state=maximized --cwd=current
-map --allow-fallback=shifted,ascii ctrl+shift+w close_window
-map --allow-fallback=shifted,ascii ctrl+shift+q quit
-map --allow-fallback=shifted,ascii ctrl+shift+p command_palette
+{{- $m := "map --allow-fallback=shifted,ascii" }}
+{{- $p := "map --allow-fallback=shifted,ascii --mode prefix" }}
+
+{{ $m }} ctrl+shift+c copy_to_clipboard
+{{ $m }} ctrl+shift+v paste_from_clipboard
+{{ $m }} ctrl+shift+f search_scrollback
+{{ $m }} ctrl+shift+n launch --type=os-window --os-window-state=maximized --cwd=current
+# Closes the split; Ctrl+Shift+Q the whole window. No quit: one process
+# serves all windows.
+{{ $m }} ctrl+shift+w close_window
+{{ $m }} ctrl+shift+q close_os_window
+{{ $m }} ctrl+shift+p command_palette
+{{ $m }} ctrl+shift+u input_unicode_character
 map ctrl+shift+f5 load_config_file
-map ctrl+equal change_font_size all +1.0
-map ctrl+minus change_font_size all -1.0
-map ctrl+0 change_font_size all 0
+
+# Scrollback and shell integration (kitty's defaults)
 map shift+page_up scroll_page_up
 map shift+page_down scroll_page_down
 map shift+home scroll_home
 map shift+end scroll_end
+{{ $m }} ctrl+shift+z scroll_to_prompt -1
+{{ $m }} ctrl+shift+x scroll_to_prompt 1
+{{ $m }} ctrl+shift+h show_scrollback
+{{ $m }} ctrl+shift+g show_last_command_output
+# Hints: letters over every URL on screen, type one to open it.
+{{ $m }} ctrl+shift+e open_url_with_hints
+
+map ctrl+equal change_font_size all +1.0
+map ctrl+minus change_font_size all -1.0
+map ctrl+0 change_font_size all 0
 # Shift+Enter is a new line, as in messengers: sent as Alt+Enter, which passes
 # through tmux and ssh as is and is a new line in fish and Claude Code.
 map shift+enter send_text all \x1b\r
+
+# Ctrl+B: tmux's prefix and keys, from tmux.conf. Any other key after it just
+# cancels. Ctrl+B twice sends Ctrl+B, to a tmux on a server.
+{{ $m }} --new-mode prefix --on-unknown end --on-action end ctrl+b
+{{ $p }} ctrl+b send_key ctrl+b
+{{ $p }} c launch --type=tab --cwd=current
+{{ $p }} shift+apostrophe launch --location=hsplit --cwd=current
+{{ $p }} shift+5 launch --location=vsplit --cwd=current
+{{ $p }} h neighboring_window left
+{{ $p }} j neighboring_window bottom
+{{ $p }} k neighboring_window top
+{{ $p }} l neighboring_window right
+{{ $p }} left neighboring_window left
+{{ $p }} down neighboring_window bottom
+{{ $p }} up neighboring_window top
+{{ $p }} right neighboring_window right
+{{ $p }} o next_window
+# Q: a number over each split, type one to go there.
+{{ $p }} q focus_visible_window
+{{ $p }} z toggle_layout stack
+{{ $p }} space next_layout
+{{ $p }} shift+[ move_window_backward
+{{ $p }} shift+] move_window_forward
+# !: the split becomes its own tab.
+{{ $p }} shift+1 detach_window new-tab
+{{ $p }} x close_window_with_confirmation ignore-shell
+{{ $p }} shift+7 close_tab
+{{ $p }} n next_tab
+{{ $p }} p previous_tab
+{{ $p }} tab goto_tab -1
+{{- range $i := list 1 2 3 4 5 6 7 8 9 }}
+{{ $p }} {{ $i }} goto_tab {{ $i }}
+{{- end }}
+{{ $p }} , set_tab_title
+{{ $p }} w select_tab
+# [: the scrollback in nvim, as tmux's copy mode.
+{{ $p }} [ show_scrollback
+{{ $p }} r load_config_file
+{{ $p }} shift+/ command_palette
+# Resize with hjkl until Esc or Enter.
+{{ $p }} --new-mode resize --on-unknown ignore --on-action keep shift+r
+map --allow-fallback=shifted,ascii --mode resize h resize_window narrower 2
+map --allow-fallback=shifted,ascii --mode resize l resize_window wider 2
+map --allow-fallback=shifted,ascii --mode resize k resize_window taller 2
+map --allow-fallback=shifted,ascii --mode resize j resize_window shorter 2
+map --allow-fallback=shifted,ascii --mode resize = reset_window_sizes
+map --mode resize esc pop_keyboard_mode
+map --mode resize enter pop_keyboard_mode
+# Typed into every split of the tab at once, until Esc.
+{{ $p }} b launch --allow-remote-control kitten broadcast --match-tab state:focused
+
+# Sessions: a named set of tabs, e.g. one per project. S picks one from
+# ~/.config/kitty/sessions (opens it, or switches to it if open), Shift+S
+# saves the current one there under a name you type (layout and directories,
+# not the running programs), D closes one, ( goes back to the previous one.
+{{ $p }} s goto_session ~/.config/kitty/sessions
+{{ $p }} shift+s save_as_session --base-dir ~/.config/kitty/sessions --match=session:.
+{{ $p }} d close_session
+{{ $p }} shift+9 goto_session -1
+
+# Hints: letters over what's on screen, type one to act on it.
+# F inserts a path at the prompt, G a git hash, Y any word; E opens file:line
+# (compiler errors, rg -n) in nvim in a new tab.
+{{ $p }} u open_url_with_hints
+{{ $p }} f kitten hints --type path --program -
+{{ $p }} g kitten hints --type hash --program -
+{{ $p }} y kitten hints --type word --program -
+{{ $p }} e kitten hints --type linenum --linenum-action=tab nvim +{line} {path}

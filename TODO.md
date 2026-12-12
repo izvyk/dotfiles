@@ -33,7 +33,16 @@ On buratino kitty replaced Ghostty on 2026-12-12 (Ghostty stays on malvina). Mea
 - New window: foot 49 ms; kitty 59 ms warm (single-instance), 341 ms cold; Ghostty 190 ms warm (systemd service, also via D-Bus directly), 438 ms cold.
 - 10 Hz counter, maximized: foot 0% GPU busy, kitty 3%, Ghostty 6% (translucent: foot 0%, kitty 7%, Ghostty 10%).
 - Full-screen nvim scroll, 120 lines/s, chip power PPT (idle 2.9 W): kitty 6.2 W (CPU 14%, gnome-shell 20%); foot 10.5 W (32%, gnome-shell 69% uploading its 4K buffers); Ghostty 17.1 W (45%, GPU 86% busy at top clock).
-- Check: layout-retype (AltGr+Space) in kitty, touchpad scroll speed.
+- cursor_trail (kitty's own, not a shader), maximized on the 4K: idle 1% GPU busy, 2.8 W, the same as without it; the cursor jumping across the screen twice a second without pause: 34%, 7.5 W, kitty 7% CPU, gnome-shell 15% (without the trail 0%, 2.8 W). Each jump draws for ~0.3 s (cursor_trail_decay), so typing costs nothing.
+
+Check after `upd` and `chezmoi apply` (kitty replaces tmux locally):
+- [ ] layout-retype (AltGr+Space) in kitty; touchpad scroll speed and momentum.
+- [ ] Ctrl+B prefix on the Russian layout too: c, " and % splits, hjkl, z zoom, 1-9, Tab, Shift+R resize, ? palette; Ctrl+B Ctrl+B reaches tmux over ssh.
+- [ ] Sessions: Ctrl+B S opens nixos-config/dotfiles, Shift+S saves, ( goes back; the tab bar shows only that session.
+- [ ] Ctrl+Shift+H / G: scrollback and last output in nvim with colours, q quits.
+- [ ] Selecting copies to the clipboard, right-click pastes, Ctrl+click opens links, click at the prompt moves the cursor.
+- [ ] A notification for a 10 s+ command while kitty is unfocused.
+- [ ] yazi images inside tmux (allow-passthrough on).
 
 Ghostty measured and dropped (2026-12-12):
 - `custom-shader` (cursor_smear): redrew every frame. On malvina (two 4K screens) it kept the iGPU at 1500 MHz with 2% idle; without it ~60-70% idle.

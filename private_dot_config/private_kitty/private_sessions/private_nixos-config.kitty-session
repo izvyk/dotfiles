@@ -1,0 +1,5 @@
+# Prefix+S picks it: a tab in the repo. Saved sessions (Prefix+Shift+S) land
+# next to it, unmanaged by chezmoi.
+layout splits
+cd ~/Projects/nixos-config
+launch

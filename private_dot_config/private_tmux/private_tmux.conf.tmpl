@@ -2,18 +2,22 @@
 # settings worth having from tmux-sensible, tmux-yank and the gruvbox theme are
 # inline, so nothing is cloned from GitHub at startup.
 
-# Terminal: truecolor for xterm-256color too, which ghostty sets over ssh
-# (xterm-ghostty's terminfo says so itself); clipboard is on by default for
-# xterm*. Copying in copy mode or with the mouse goes to the system clipboard
-# via OSC 52, over ssh as well.
-# Programs inside tmux can't set the clipboard or pass escape sequences through
-# to the terminal (set-clipboard external, allow-passthrough off: the defaults).
+# Terminal: truecolor for xterm-256color too, which the ssh wrapper sets for
+# kitty (fish's ssh function) and Ghostty sets over ssh; clipboard is on by
+# default for xterm*. Copying in copy mode or with the mouse goes to the system
+# clipboard via OSC 52, over ssh as well.
+# Passthrough on: programs in the visible pane can send escape sequences
+# straight to the terminal, for kitty's images (icat, nvim plugins). yazi
+# turned it on for its own pane anyway. Outside tmux every program can do that,
+# so no new exposure. Programs still can't set the clipboard themselves
+# (set-clipboard external, the default).
 set -g default-terminal "tmux-256color"
 set -as terminal-features ",xterm-256color:RGB"
 set -as terminal-features ",xterm-kitty:RGB"
-# No extended-keys: with them Ghostty sends Ctrl+Ц as "Ctrl+ц" instead of ^W,
-# so Ctrl shortcuts break on the Russian layout. Shift+Enter still works: Ghostty
-# sends it as Alt+Enter (see its config).
+set -g allow-passthrough on
+# No extended-keys: with them the terminal sends Ctrl+Ц as "Ctrl+ц" instead of
+# ^W, so Ctrl shortcuts break on the Russian layout. Shift+Enter still works:
+# kitty and Ghostty send it as Alt+Enter (see their configs).
 set -s escape-time 10     # Esc reaches vim at once, not after 500ms
 set -g focus-events on
 set -g history-limit 50000
