@@ -47,12 +47,14 @@ const SECRET_HINTS = Clutter.InputContentHintFlags.HIDDEN_TEXT |
     Clutter.InputContentHintFlags.SENSITIVE_DATA;
 // Apps whose field text in mutter goes stale or isn't really the text:
 // Zed sends it only on input-method events, and Ghostty is a terminal
-// that doesn't declare the terminal purpose. Deleting by those
+// that doesn't declare the terminal purpose; kitty is listed the same way
+// to be safe (unchecked whether it declares it). Deleting by those
 // offsets would hit the wrong characters, so these get the selection
 // fallback. Matched against the window's app id (desktop file name).
 const STALE_TEXT_APPS = new Set([
     'dev.zed.Zed',
     'com.mitchellh.ghostty',
+    'kitty',
 ]);
 
 export default class LayoutRetypeExtension extends Extension {

@@ -10,6 +10,7 @@
 # to the terminal (set-clipboard external, allow-passthrough off: the defaults).
 set -g default-terminal "tmux-256color"
 set -as terminal-features ",xterm-256color:RGB"
+set -as terminal-features ",xterm-kitty:RGB"
 # No extended-keys: with them Ghostty sends Ctrl+Ц as "Ctrl+ц" instead of ^W,
 # so Ctrl shortcuts break on the Russian layout. Shift+Enter still works: Ghostty
 # sends it as Alt+Enter (see its config).

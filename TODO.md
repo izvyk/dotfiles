@@ -27,8 +27,14 @@ After `upd`, `chezmoi apply`, new shells and a re-login:
 - Move them out of chezmoi (masterdata or Syncthing); keep only one if the Hyprland setup needs it.
 - Shrinking the repo needs `git filter-repo --invert-paths` on both wallpaper paths plus a force push: rewrites public history, clones on malvina must be re-cloned.
 
-## Ghostty start-up and GPU
+## Terminal: kitty, not Ghostty
 
-Ghostty looks bad on start: an empty GNOME blur rectangle first, then the window. `background-blur` is likely active on GNOME 51 (Mutter has ext_background_effect_manager_v1); unmeasured on buratino. Options: drop blur, set opacity to 1, or go back to foot. Undecided.
+On buratino kitty replaced Ghostty on 2026-12-12 (Ghostty stays on malvina). Measured there, 4K Dell at 120 Hz unless noted:
+- New window: foot 49 ms; kitty 59 ms warm (single-instance), 341 ms cold; Ghostty 190 ms warm (systemd service, also via D-Bus directly), 438 ms cold.
+- 10 Hz counter, maximized: foot 0% GPU busy, kitty 3%, Ghostty 6% (translucent: foot 0%, kitty 7%, Ghostty 10%).
+- Full-screen nvim scroll, 120 lines/s, chip power PPT (idle 2.9 W): kitty 6.2 W (CPU 14%, gnome-shell 20%); foot 10.5 W (32%, gnome-shell 69% uploading its 4K buffers); Ghostty 17.1 W (45%, GPU 86% busy at top clock).
+- Check: layout-retype (AltGr+Space) in kitty, touchpad scroll speed.
 
-The `custom-shader` (cursor_smear) is gone: it redrew every frame, and on malvina (two 4K screens) kept the iGPU at 1500 MHz with 2% idle. Without it ~60-70% idle; translucency and blur cost nothing measurable there (GNOME 46).
+Ghostty measured and dropped (2026-12-12):
+- `custom-shader` (cursor_smear): redrew every frame. On malvina (two 4K screens) it kept the iGPU at 1500 MHz with 2% idle; without it ~60-70% idle.
+- On buratino (GNOME 51), idle GPU busy at 1500 MHz: 99% with shader, translucency and blur; 68% without the shader; 33% without blur; 1% at 400 MHz once opaque. Translucency and blur made gnome-shell recomposite all the time. On malvina (GNOME 46) they cost nothing measurable, but one config for both: Ghostty is opaque everywhere.

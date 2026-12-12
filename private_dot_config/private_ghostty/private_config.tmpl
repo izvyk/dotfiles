@@ -33,11 +33,9 @@ maximize = true
 # No titlebar (and no menu button): just the terminal. Super+drag moves the
 # window; the menu's actions are in the command palette (Ctrl+Shift+P).
 gtk-titlebar = false
-background-opacity = 0.92
-# Also for cells with their own background, or Neovim and tmux stay opaque.
-background-opacity-cells = true
-# Via ext-background-effect-v1: a no-op until the compositor supports it.
-background-blur = true
+# Opaque and unblurred (the defaults), on purpose: on GNOME 51 (buratino) a
+# translucent Ghostty kept gnome-shell redrawing, idle GPU 33% busy at its top
+# clock, and blur (ext-background-effect-v1) doubled that. Opaque: 1% at 400 MHz.
 # One process for all windows, however Ghostty was started (~16 MB per extra
 # window instead of a new ~120 MB process). It still quits with the last window.
 gtk-single-instance = true
