@@ -12,20 +12,22 @@
 /* =========================================================
    1. NAV-BAR & NOTIFICATIONS BASE (Hidden state)
    ========================================================= */
-#nav-bar,
-#notifications-toolbar {
+/* Only in normal windows. Popups (window.open, OAuth sign-in) have no tab bar
+   for the nav-bar to hide under, and mini windows auto-hide their toolbar on
+   their own; both keep Firefox's native layout. */
+:root:not([popup-window], [mini-window]) :is(#nav-bar, #notifications-toolbar) {
     position: absolute !important;
     width: 100%;
     transition: var(--navbar-slide-transition) !important;
 }
 
-#nav-bar {
+:root:not([popup-window], [mini-window]) #nav-bar {
     z-index: 1;
     height: var(--custom-tabbar-height);
     margin-top: 0;
 }
 
-#notifications-toolbar {
+:root:not([popup-window], [mini-window]) #notifications-toolbar {
     margin-top: var(--custom-tabbar-height);
 }
 
@@ -45,15 +47,15 @@
 /* =========================================================
    2. REVEAL LOGIC (Hover / Focus / Active / Open)
    ========================================================= */
-:root:not([chromehidden~="extrachrome"]) #navigator-toolbox:is(:hover, :focus-within) > #nav-bar,
-:root:not([chromehidden~="extrachrome"]) #navigator-toolbox:has(.tabbrowser-tab:active) > #nav-bar,
-:root:not([chromehidden~="extrachrome"]) #navigator-toolbox:has(toolbarbutton[open], #urlbar [role=button][open]) > #nav-bar {
+:root:not([popup-window], [mini-window]) #navigator-toolbox:is(:hover, :focus-within) > #nav-bar,
+:root:not([popup-window], [mini-window]) #navigator-toolbox:has(.tabbrowser-tab:active) > #nav-bar,
+:root:not([popup-window], [mini-window]) #navigator-toolbox:has(toolbarbutton[open], #urlbar [role=button][open]) > #nav-bar {
     margin-top: var(--custom-tabbar-height);
 }
 
-:root:not([chromehidden~="extrachrome"]) #navigator-toolbox:is(:hover, :focus-within) > #notifications-toolbar,
-:root:not([chromehidden~="extrachrome"]) #navigator-toolbox:has(.tabbrowser-tab:active) > #notifications-toolbar,
-:root:not([chromehidden~="extrachrome"]) #navigator-toolbox:has(toolbarbutton[open], #urlbar [role=button][open]) > #notifications-toolbar {
+:root:not([popup-window], [mini-window]) #navigator-toolbox:is(:hover, :focus-within) > #notifications-toolbar,
+:root:not([popup-window], [mini-window]) #navigator-toolbox:has(.tabbrowser-tab:active) > #notifications-toolbar,
+:root:not([popup-window], [mini-window]) #navigator-toolbox:has(toolbarbutton[open], #urlbar [role=button][open]) > #notifications-toolbar {
     margin-top: calc(2 * var(--custom-tabbar-height));
 }
 
@@ -88,6 +90,6 @@
 /* =========================================================
    5. MENUS
    ========================================================= */
-#tabbrowser-tabpanels .dialogBox {
+:root:not([popup-window], [mini-window]) #tabbrowser-tabpanels .dialogBox {
     margin-top: calc(var(--custom-tabbar-height) * 1.6);
 }
