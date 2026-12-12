@@ -40,7 +40,7 @@ Check after `upd` and `chezmoi apply` (kitty replaces tmux locally):
 - [ ] Ctrl+B prefix on the Russian layout too: c, " and % splits, hjkl, z zoom, 1-9, Tab, Shift+R resize, ? palette; Ctrl+B Ctrl+B reaches tmux over ssh.
 - [ ] Sessions: Ctrl+B S opens nixos-config/dotfiles, Shift+S saves, ( goes back; the tab bar shows only that session.
 - [ ] Ctrl+Shift+H / G: scrollback and last output in nvim with colours, q quits.
-- [ ] Selecting copies to the clipboard, right-click pastes, Ctrl+click opens links, click at the prompt moves the cursor.
+- [ ] Right-click copies the selection or pastes, middle-click pastes the selection, Ctrl+click opens links, click at the prompt moves the cursor.
 - [ ] A notification for a 10 s+ command while kitty is unfocused.
 - [ ] yazi images inside tmux (allow-passthrough on).
 

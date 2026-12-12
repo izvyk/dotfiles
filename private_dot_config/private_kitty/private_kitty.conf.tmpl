@@ -68,16 +68,16 @@ cursor_trail_decay 0.1 0.3
 scrollback_lines 20000
 scrollback_pager nvim --cmd 'set eventignore=FileType noswapfile' +'nnoremap q ZQ' +'call nvim_open_term(0, {})' +'set nomodified nolist' +'$' -
 
-# Mouse: selecting copies to the clipboard (as foot did with the primary
-# selection; middle-click still pastes that). Right-click pastes the clipboard.
-# Links open on Ctrl+click only; a plain click at the prompt moves the cursor
-# there. The pointer hides as soon as you type.
-copy_on_select clipboard
+# Mouse: right-click copies the selection to the clipboard (and clears it), or
+# pastes the clipboard when nothing is selected (copy_or_paste.py, as Ghostty's
+# right-click-action = copy-or-paste). Selecting alone sets only the primary
+# selection, for middle-click. Links open on Ctrl+click only; a plain click at
+# the prompt moves the cursor there. The pointer hides as soon as you type.
 strip_trailing_spaces smart
 mouse_hide_wait -1
 mouse_map left click ungrabbed mouse_handle_click selection prompt
 mouse_map ctrl+left click ungrabbed mouse_handle_click link
-mouse_map right press ungrabbed paste_from_clipboard
+mouse_map right press ungrabbed kitten copy_or_paste.py
 # Wheel: 3 lines per notch. Touchpad: kitty's pixel scrolling with momentum.
 wheel_scroll_multiplier 3.0
 
