@@ -29,7 +29,7 @@ After `upd`, `chezmoi apply`, new shells and a re-login:
 
 ## Terminal: kitty, not Ghostty
 
-On buratino kitty replaced Ghostty on 2026-12-12 (Ghostty stays on malvina). Measured there, 4K Dell at 120 Hz unless noted:
+kitty replaced Ghostty on buratino on 2026-12-12 and on malvina on 2026-12-14. Measured on buratino, 4K Dell at 120 Hz unless noted:
 - New window: foot 49 ms; kitty 59 ms warm (single-instance), 341 ms cold; Ghostty 190 ms warm (systemd service, also via D-Bus directly), 438 ms cold.
 - 10 Hz counter, maximized: foot 0% GPU busy, kitty 3%, Ghostty 6% (translucent: foot 0%, kitty 7%, Ghostty 10%).
 - Full-screen nvim scroll, 120 lines/s, chip power PPT (idle 2.9 W): kitty 6.2 W (CPU 14%, gnome-shell 20%); foot 10.5 W (32%, gnome-shell 69% uploading its 4K buffers); Ghostty 17.1 W (45%, GPU 86% busy at top clock).
@@ -43,6 +43,12 @@ Check after `upd` and `chezmoi apply` (kitty replaces tmux locally):
 - [ ] Right-click copies the selection or pastes, middle-click pastes the selection, Ctrl+click opens links, click at the prompt moves the cursor.
 - [ ] A notification for a 10 s+ command while kitty is unfocused.
 - [ ] yazi images inside tmux (allow-passthrough on).
+
+malvina (Ubuntu 24.04), switched 2026-12-14:
+- kitty 0.51.1 from kitty's signed tarball in `~/.local/kitty.app` (apt's 0.32 is too old for this config: sessions, cursor_trail); links in `~/.local/bin`, `.desktop` files in `~/.local/share/applications`. No auto-updates: unpack a newer tarball by hand.
+- Super+Return is GNOME's built-in terminal key there, running `org.gnome.desktop.default-applications.terminal` exec = `~/.local/kitty.app/bin/kitty --single-instance --start-as=maximized` (absolute: the session PATH lacks `~/.local/bin`). GNOME 51 on buratino has no such key, hence the custom shortcut in nixos-config gnome.nix. Check it again after a GNOME upgrade on malvina.
+- [ ] `apt remove ghostty kitty kitty-doc kitty-shell-integration` (keep kitty-terminfo); kitty as x-terminal-emulator; no Ghostty leftovers in `~`.
+- [ ] The checklist above, on malvina.
 
 Ghostty measured and dropped (2026-12-12):
 - `custom-shader` (cursor_smear): redrew every frame. On malvina (two 4K screens) it kept the iGPU at 1500 MHz with 2% idle; without it ~60-70% idle.
