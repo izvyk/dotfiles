@@ -5,6 +5,7 @@
 #   h j k l       up/out, down, up, into dir or open file   gg / G  top / bottom
 #   Space         select (v: visual mode, Ctrl+a: all)      Esc     clear selection
 #   y x p         copy, cut, paste (P: overwrite)           d / D   trash / delete
+#   cc cC         copy path as text, copy files to the clipboard (Ctrl+v in Telegram, Nautilus)
 #   a r           create (end with / for a dir), rename     .       hidden files
 #   /  f  s  S    find next, filter, search names (fd), contents (rg)
 #   z  Z          jump with fzf, zoxide                     g Space type a path
@@ -27,6 +28,9 @@ prepend_keymap = [
 	{ on = "<Right>", run = "plugin smart-enter", desc = "Enter the directory, or open the file" },
 	{ on = "T", run = "plugin toggle-pane max-preview", desc = "Maximize or restore the preview" },
 	{ on = [ "c", "m" ], run = "plugin chmod", desc = "Chmod selected files" },
+	# Local plugin (not in package.toml). Replaces the default c C (copy URL), which
+	# for local files copies the same text as c c.
+	{ on = [ "c", "C" ], run = "plugin copy-files", desc = "Copy files to the system clipboard (like Nautilus)" },
 
 	# gvfs: phones (MTP), cameras, SMB, SFTP, ... via GNOME's gio.
 	{ on = [ "M", "m" ], run = "plugin gvfs -- select-then-mount --jump", desc = "Mount a device and jump to it" },

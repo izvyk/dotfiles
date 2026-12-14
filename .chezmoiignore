@@ -3,7 +3,9 @@ AGENTS.md
 TODO.md
 
 .config/yazi/flavors/
-.config/yazi/plugins/
+.config/yazi/plugins/*
+# Local plugins, not installed from package.toml.
+!.config/yazi/plugins/copy-files.yazi
 
 {{ if eq .chezmoi.osRelease.id "nixos" }}
 # On NixOS fonts.fontconfig.defaultFonts in nixos-config is authoritative.
