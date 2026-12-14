@@ -1,6 +1,5 @@
 # Right-click in kitty (kitty.conf): copy the selection to the clipboard and
-# clear it, or paste the clipboard when nothing is selected. Like Ghostty's
-# right-click-action = copy-or-paste.
+# clear it, or paste the clipboard when nothing is selected.
 from kittens.tui.handler import result_handler
 
 

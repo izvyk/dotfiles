@@ -3,7 +3,7 @@
 # inline, so nothing is cloned from GitHub at startup.
 
 # Terminal: truecolor for xterm-256color too, which the ssh wrapper sets for
-# kitty (fish's ssh function) and Ghostty sets over ssh; clipboard is on by
+# kitty (fish's ssh function); clipboard is on by
 # default for xterm*. Copying in copy mode or with the mouse goes to the system
 # clipboard via OSC 52, over ssh as well.
 # Passthrough on: programs in the visible pane can send escape sequences
@@ -17,7 +17,7 @@ set -as terminal-features ",xterm-kitty:RGB"
 set -g allow-passthrough on
 # No extended-keys: with them the terminal sends Ctrl+Ц as "Ctrl+ц" instead of
 # ^W, so Ctrl shortcuts break on the Russian layout. Shift+Enter still works:
-# kitty and Ghostty send it as Alt+Enter (see their configs).
+# kitty sends it as Alt+Enter (see kitty.conf).
 set -s escape-time 10     # Esc reaches vim at once, not after 500ms
 set -g focus-events on
 set -g history-limit 50000
@@ -106,8 +106,8 @@ set -g message-style "bg={{ .accent }},fg={{ .bg }}"
 set -g mode-style "bg={{ .bg3 }},fg={{ .fg }}"
 {{- end }}
 
-# Right-click in a pane copies or pastes, like Ghostty's right-click-action
-# outside tmux: copies the copy-mode selection if there is one, else pastes the
+# Right-click in a pane copies or pastes, like right-click in kitty outside
+# tmux: copies the copy-mode selection if there is one, else pastes the
 # clipboard (bracketed, so a shell doesn't run pasted lines; without ESC, so a
 # pasted ESC[201~ can't end the bracket early). Programs that use
 # the mouse (vim, htop) still get the click. The pane menu is on Alt+right-click

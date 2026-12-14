@@ -1,9 +1,10 @@
-# buratino's terminal since 2026-12-12 (why kitty: TODO.md); malvina keeps
-# Ghostty. kitty replaces tmux locally: tabs, splits and sessions on a tmux
-# prefix (Ctrl+B). tmux stays for servers and for what must outlive kitty.
-# A windowless kitty runs from login (nixos-config home-manager.nix), and
-# Super+Return opens its windows with --single-instance --start-as=maximized:
+# The terminal on both machines (why kitty: TODO.md). kitty replaces tmux
+# locally: tabs, splits and sessions on a tmux prefix (Ctrl+B). tmux stays for
+# servers and for what must outlive kitty.
+# Super+Return opens windows with --single-instance --start-as=maximized:
 # ~65 ms per window, but one process, so a crash takes every window with it.
+# On buratino a windowless kitty runs from login (nixos-config
+# home-manager.nix), so the first window is that fast too.
 # All options with docs: the commented kitty.conf on kitty's site.
 # Prefix+? (command palette) lists every binding below.
 
@@ -69,8 +70,7 @@ scrollback_lines 20000
 scrollback_pager nvim --cmd 'set eventignore=FileType noswapfile' +'nnoremap q ZQ' +'call nvim_open_term(0, {})' +'set nomodified nolist' +'$' -
 
 # Mouse: right-click copies the selection to the clipboard (and clears it), or
-# pastes the clipboard when nothing is selected (copy_or_paste.py, as Ghostty's
-# right-click-action = copy-or-paste). Selecting alone sets only the primary
+# pastes the clipboard when nothing is selected (copy_or_paste.py). Selecting alone sets only the primary
 # selection, for middle-click. Links open on Ctrl+click only; a plain click at
 # the prompt moves the cursor there. The pointer hides as soon as you type.
 # Programs that take the mouse (Claude Code, tmux, nvim) get plain clicks:

@@ -9,7 +9,7 @@ sort_by = "natural" # 2.md before 10.md
 linemode = "size"
 
 [preview]
-# Ghostty draws images fast enough to need no delay.
+# No delay before image previews: kitty draws them fast enough.
 image_delay = 0
 # Sharper images, also when toggle-pane maximizes the preview (T).
 max_width = 1000
